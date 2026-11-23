@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Bilingual Quiz</string>
+    <string name="nav_back">Quay lại</string>
+    <string name="submit">Nộp bài</string>
+    <string name="next">Câu tiếp theo</string>
+    <string name="previous">Câu trước</string>
+    <string name="explanation">Giải thích chi tiết</string>
+    <string name="correct_answer">Đáp án đúng: </string>
+    <string name="statistics">Thống kê kết quả</string>
+    <string name="wrong_questions">Câu hỏi sai</string>
+    <string name="review">Ôn tập</string>
+</resources>
