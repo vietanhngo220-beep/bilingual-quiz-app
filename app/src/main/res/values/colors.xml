@@ -1,0 +1,11 @@
+<resources>
+    <color name="quiz_background">#F6F9FD</color>
+    <color name="quiz_surface">#FFFFFF</color>
+    <color name="quiz_blue">#184A80</color>
+    <color name="quiz_text">#172B46</color>
+    <color name="quiz_muted">#52647A</color>
+    <color name="quiz_border">#DFE7F1</color>
+    <color name="quiz_green">#16724B</color>
+    <color name="quiz_red">#A44E25</color>
+    <color name="quiz_light_blue">#EAF2FC</color>
+</resources>
