@@ -1,6 +1,7 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.StateListDrawable;
@@ -23,11 +24,13 @@ import com.vietanh.bilingualquiz.model.Question;
 import java.util.List;
 
 public class QuizActivity extends Activity {
+
     private int gradeId;
     private List<Question> questions;
     private int currentIndex = 0;
     private int[] selectedIndices;
     private boolean[] answered;
+    private boolean[] isCorrectState;
 
     private LinearLayout rootContainer;
     private LinearLayout contentCardContainer;
@@ -43,14 +46,24 @@ public class QuizActivity extends Activity {
             selectedIndices[i] = -1;
         }
         answered = new boolean[size];
+        isCorrectState = new boolean[size];
 
         boolean vietnamese = LanguageSettings.isVietnamese(this);
         String title = (vietnamese ? "Luyện tập lớp " : "Practice grade ") + gradeId;
         rootContainer = AppUi.screen(this, title, true);
 
-        // Language toggle bar
+        // Top bar with Language Toggle and Finish / Submit Quiz button
         LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+
+        Button submitQuizBtn = AppUi.button(this, vietnamese ? "Nộp bài" : "Finish", true);
+        submitQuizBtn.setTextSize(14);
+        submitQuizBtn.setMinHeight(AppUi.dp(this, 40));
+        submitQuizBtn.setMinimumHeight(AppUi.dp(this, 40));
+        submitQuizBtn.setPadding(AppUi.dp(this, 14), AppUi.dp(this, 4), AppUi.dp(this, 14), AppUi.dp(this, 4));
+        submitQuizBtn.setOnClickListener(v -> showSubmitConfirmationDialog());
+
         Button langToggle = AppUi.button(this, vietnamese ? "EN" : "VI", false);
         langToggle.setTextSize(14);
         langToggle.setMinHeight(AppUi.dp(this, 40));
@@ -61,10 +74,14 @@ public class QuizActivity extends Activity {
             LanguageSettings.setVietnamese(this, !currentVi);
             recreate();
         });
+
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnParams.rightMargin = AppUi.dp(this, 8);
+        topBar.addView(submitQuizBtn, btnParams);
         topBar.addView(langToggle);
         AppUi.add(rootContainer, topBar, 0);
 
-        // Dynamic content container where question card, choices, explanation, and buttons live
         contentCardContainer = new LinearLayout(this);
         contentCardContainer.setOrientation(LinearLayout.VERTICAL);
         AppUi.add(rootContainer, contentCardContainer, 4);
@@ -83,9 +100,31 @@ public class QuizActivity extends Activity {
 
         Question q = questions.get(index);
 
-        // Progress counter indicator ("Câu X / Y")
+        // Header row with progress counter and status badge (Unanswered / Correct / Incorrect)
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView progressTitle = AppUi.text(this, (vietnamese ? "Câu " : "Question ") + (index + 1) + " / " + questions.size(), 15, AppUi.BLUE, true);
-        AppUi.add(contentCardContainer, progressTitle, 4);
+        LinearLayout.LayoutParams pProgress = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        headerRow.addView(progressTitle, pProgress);
+
+        String statusText;
+        int statusColor;
+        if (!answered[index]) {
+            statusText = vietnamese ? "● Chưa làm" : "● Unanswered";
+            statusColor = AppUi.MUTED;
+        } else if (isCorrectState[index]) {
+            statusText = vietnamese ? "✔ Làm đúng" : "✔ Correct";
+            statusColor = Color.rgb(18, 90, 50);
+        } else {
+            statusText = vietnamese ? "✘ Làm sai" : "✘ Incorrect";
+            statusColor = Color.rgb(164, 78, 37);
+        }
+        TextView statusBadge = AppUi.text(this, statusText, 13, statusColor, true);
+        headerRow.addView(statusBadge);
+
+        AppUi.add(contentCardContainer, headerRow, 4);
 
         // Question Card
         LinearLayout questionCard = AppUi.card(this);
@@ -197,14 +236,11 @@ public class QuizActivity extends Activity {
                 : (vietnamese ? "Hoàn thành" : "Finish");
         Button nextButton = AppUi.button(this, nextLabel, true);
         nextButton.setOnClickListener(v -> {
-            if (!answered[index] && selectedIndices[index] == -1) {
-                Toast.makeText(this, vietnamese ? "Bạn chưa chọn đáp án (có thể chuyển câu tiếp theo)." : "No answer selected yet (proceeding to next).", Toast.LENGTH_SHORT).show();
-            }
             if (index < questions.size() - 1) {
                 currentIndex++;
                 showQuestion(currentIndex);
             } else {
-                finishQuiz();
+                showSubmitConfirmationDialog();
             }
         });
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -225,6 +261,7 @@ public class QuizActivity extends Activity {
         boolean correct = q.isCorrect(selectedIndex);
 
         answered[index] = true;
+        isCorrectState[index] = correct;
 
         QuizDbHelper db = new QuizDbHelper(this);
         db.saveUserAnswer(q.id, selectedIndex, correct);
@@ -235,14 +272,35 @@ public class QuizActivity extends Activity {
         Toast.makeText(this, correct ? (LanguageSettings.isVietnamese(this) ? "Chính xác!" : "Correct!")
                 : (LanguageSettings.isVietnamese(this) ? "Chưa đúng." : "Incorrect."), Toast.LENGTH_SHORT).show();
 
-        // Refresh current question view in place to show result colors and explanation card immediately
         showQuestion(index);
+    }
+
+    private void showSubmitConfirmationDialog() {
+        boolean vietnamese = LanguageSettings.isVietnamese(this);
+        int answeredCount = 0;
+        for (int i = 0; i < questions.size(); i++) {
+            if (answered[i]) {
+                answeredCount++;
+            }
+        }
+        int unansweredCount = questions.size() - answeredCount;
+
+        String message = vietnamese
+                ? "Bạn đã trả lời " + answeredCount + "/" + questions.size() + " câu (còn " + unansweredCount + " câu chưa trả lời). Bạn có muốn nộp bài ngay không?"
+                : "You have answered " + answeredCount + "/" + questions.size() + " questions (" + unansweredCount + " unanswered). Do you want to submit now?";
+
+        new AlertDialog.Builder(this)
+                .setTitle(vietnamese ? "Xác nhận nộp bài" : "Submit Confirmation")
+                .setMessage(message)
+                .setPositiveButton(vietnamese ? "Xác nhận nộp" : "Confirm Submit", (dialog, which) -> finishQuiz())
+                .setNegativeButton(vietnamese ? "Tiếp tục làm" : "Continue", (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     private void finishQuiz() {
         int correctCount = 0;
         for (int i = 0; i < questions.size(); i++) {
-            if (answered[i] && selectedIndices[i] != -1 && questions.get(i).isCorrect(selectedIndices[i])) {
+            if (answered[i] && isCorrectState[i]) {
                 correctCount++;
             }
         }
