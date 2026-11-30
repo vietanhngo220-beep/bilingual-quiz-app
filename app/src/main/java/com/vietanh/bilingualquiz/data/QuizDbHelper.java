@@ -2,14 +2,20 @@ package com.vietanh.bilingualquiz.data;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
-/** Stores quiz attempts and questions answered incorrectly. */
+import com.vietanh.bilingualquiz.model.ExamAnswer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Stores quiz attempts, detailed exam answers, and questions answered incorrectly. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
     // Keep the schema compatible when switching between main and the statistics branch.
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -27,6 +33,12 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, " +
                 "explanation_vi TEXT, explanation_en TEXT, " +
                 "created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE exam_answers (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
+                "question_vi TEXT, question_en TEXT, " +
+                "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
+                "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
     }
 
     @Override
@@ -38,6 +50,14 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS exam_answers (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
+                    "question_vi TEXT, question_en TEXT, " +
+                    "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
+                    "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
         }
     }
 
@@ -61,6 +81,47 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         values.put("created_at", System.currentTimeMillis());
         return getWritableDatabase().insert("wrong_questions", null, values);
     }
+
+    public long saveExamAnswer(long attemptId, ExamAnswer ans) {
+        ContentValues values = new ContentValues();
+        values.put("attempt_id", attemptId);
+        values.put("question_id", ans.questionId);
+        values.put("question_vi", ans.questionVi);
+        values.put("question_en", ans.questionEn);
+        values.put("selected_answer", ans.selectedAnswer);
+        values.put("correct_answer", ans.correctAnswer);
+        values.put("explanation", ans.explanation);
+        values.put("is_correct", ans.isCorrect ? 1 : 0);
+        values.put("is_unanswered", ans.isUnanswered ? 1 : 0);
+        return getWritableDatabase().insert("exam_answers", null, values);
+    }
+
+    public Cursor getAttemptHistory() {
+        return getReadableDatabase().query(
+                "attempts",
+                new String[]{"id", "grade", "score", "total", "created_at"},
+                null, null, null, null, "created_at DESC");
+    }
+
+    public List<ExamAnswer> getExamAnswers(long attemptId) {
+        List<ExamAnswer> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().query(
+                "exam_answers",
+                new String[]{"question_id", "question_vi", "question_en",
+                        "selected_answer", "correct_answer", "explanation",
+                        "is_correct", "is_unanswered"},
+                "attempt_id = ?", new String[]{String.valueOf(attemptId)},
+                null, null, "id ASC")) {
+            while (c.moveToNext()) {
+                list.add(new ExamAnswer(
+                        c.getInt(0), c.getString(1), c.getString(2),
+                        c.getString(3), c.getString(4), c.getString(5),
+                        c.getInt(6) == 1, c.getInt(7) == 1));
+            }
+        }
+        return list;
+    }
+
     public int getAttemptCount() {
         return getInt("SELECT COUNT(*) FROM attempts");
     }
@@ -70,7 +131,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     }
 
     public double getAverageScore() {
-        android.database.Cursor cursor = getReadableDatabase().rawQuery(
+        Cursor cursor = getReadableDatabase().rawQuery(
                 "SELECT COALESCE(AVG(CAST(score AS REAL)), 0) FROM attempts", null);
         double value = 0;
         if (cursor.moveToFirst()) value = cursor.getDouble(0);
@@ -83,13 +144,14 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     }
 
     private int getInt(String query) {
-        android.database.Cursor cursor = getReadableDatabase().rawQuery(query, null);
+        Cursor cursor = getReadableDatabase().rawQuery(query, null);
         int value = 0;
         if (cursor.moveToFirst()) value = cursor.getInt(0);
         cursor.close();
         return value;
     }
-    public android.database.Cursor getWrongQuestions() {
+
+    public Cursor getWrongQuestions() {
         return getReadableDatabase().query(
                 "wrong_questions",
                 new String[]{"question_id", "grade", "question_vi", "question_en", "correct_answer"},

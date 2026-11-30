@@ -13,7 +13,9 @@ import android.widget.LinearLayout;
 
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
+import com.vietanh.bilingualquiz.ui.HistoryActivity;
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
+import com.vietanh.bilingualquiz.ui.TestConfigActivity;
 
 public class MainActivity extends Activity {
     private static final String SETTINGS = "settings";
@@ -45,6 +47,7 @@ public class MainActivity extends Activity {
         languageRow.addView(language, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AppUi.add(screen, languageRow, 0);
+
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Ôn tập trắc nghiệm"
                 : "Multiple-choice practice", 20, AppUi.TEXT, true), 8);
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Chọn cấp học để bắt đầu luyện tập."
@@ -54,11 +57,26 @@ public class MainActivity extends Activity {
         addLevel(screen, vietnamese ? "Cấp trung học cơ sở" : "Lower secondary school", 6, 9);
         addLevel(screen, vietnamese ? "Cấp trung học phổ thông" : "Upper secondary school", 10, 12);
 
+        AppUi.add(screen, AppUi.text(this, vietnamese ? "Thi thử" : "Mock exam",
+                19, AppUi.TEXT, true), 28);
+        Button mockExam = AppUi.button(this,
+                vietnamese ? "Thi thử có tính giờ" : "Timed mock exam", true);
+        mockExam.setOnClickListener(view ->
+                startActivity(new Intent(this, TestConfigActivity.class)));
+        AppUi.add(screen, mockExam, 12);
+
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Kết quả học tập" : "Your results",
                 19, AppUi.TEXT, true), 28);
         Button statistics = AppUi.button(this, vietnamese ? "Xem thống kê" : "View statistics", true);
-        statistics.setOnClickListener(view -> startActivity(new Intent(this, StatisticsActivity.class)));
+        statistics.setOnClickListener(view ->
+                startActivity(new Intent(this, StatisticsActivity.class)));
         AppUi.add(screen, statistics, 12);
+
+        Button history = AppUi.button(this,
+                vietnamese ? "Lịch sử làm bài" : "Exam history", false);
+        history.setOnClickListener(view ->
+                startActivity(new Intent(this, HistoryActivity.class)));
+        AppUi.add(screen, history, 12);
     }
 
     private void addLevel(LinearLayout root, String label, int first, int last) {
