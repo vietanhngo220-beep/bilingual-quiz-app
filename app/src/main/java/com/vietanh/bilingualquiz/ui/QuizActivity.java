@@ -1,18 +1,21 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.StateListDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
+import android.util.Log;
 import com.vietanh.bilingualquiz.LanguageSettings;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.data.QuizDbHelper;
 import com.vietanh.bilingualquiz.model.Question;
 
 public class QuizActivity extends Activity {
+    private static final String TAG = "QuizActivity";
     int grade;
     int score = 0;
     Question question;
@@ -96,10 +99,47 @@ public class QuizActivity extends Activity {
                         question.getCorrectAnswer(false), question.getExplanation(true),
                         question.getExplanation(false));
             }
+        } catch (Exception databaseError) {
+            Log.e(TAG, "Could not save quiz history", databaseError);
+            // Keep the answer result visible even if a stale local database cannot save.
+            Toast.makeText(this, LanguageSettings.isVietnamese(this)
+                    ? "Không thể lưu lịch sử, nhưng kết quả vẫn được hiển thị."
+                    : "History could not be saved, but the result will still be shown.",
+                    Toast.LENGTH_LONG).show();
         }
         Toast.makeText(this, (LanguageSettings.isVietnamese(this)
                 ? "Đã lưu kết quả: " : "Result saved: ") + score + "/1", Toast.LENGTH_LONG).show();
-        finish();
+        showResult(correct);
+    }
+
+    private void showResult(boolean correct) {
+        boolean vietnamese = LanguageSettings.isVietnamese(this);
+        String status = correct
+                ? (vietnamese ? "Chính xác!" : "Correct!")
+                : (vietnamese ? "Chưa đúng" : "Incorrect");
+        String answer = vietnamese
+                ? "Đáp án đúng: " + question.getCorrectAnswer(true)
+                : "Correct answer: " + question.getCorrectAnswer(false);
+        String explanation = vietnamese
+                ? question.getExplanation(true) : question.getExplanation(false);
+
+        String message = answer;
+        if (explanation != null && !explanation.trim().isEmpty()) {
+            message += "\n\n" + (vietnamese ? "Giải thích: " : "Explanation: ") + explanation;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(status)
+                .setMessage(message)
+                .setPositiveButton(vietnamese ? "Quay lại" : "Back", (dialog, which) -> finish())
+                .setOnDismissListener(dialog -> {
+                    if (!isFinishing()) finish();
+                })
+                .show();
+        choices.setEnabled(false);
+        for (int i = 0; i < choices.getChildCount(); i++) {
+            choices.getChildAt(i).setEnabled(false);
+        }
+        submit.setEnabled(false);
     }
 }
 

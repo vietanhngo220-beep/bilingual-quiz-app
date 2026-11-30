@@ -57,9 +57,25 @@ public class StatisticsActivity extends Activity {
         }
         Spinner gradeFilter = new Spinner(this);
         gradeFilter.setContentDescription(vi ? "Lọc theo lớp" : "Filter by grade");
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, grades);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, grades) {
+            @Override
+            public View getView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView view = (TextView) super.getView(position, convertView, parent);
+                view.setTextColor(AppUi.TEXT);
+                view.setTextSize(15);
+                return view;
+            }
+            @Override
+            public View getDropDownView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView view = (TextView) super.getDropDownView(position, convertView, parent);
+                view.setTextColor(AppUi.TEXT);
+                view.setBackgroundColor(AppUi.SURFACE);
+                return view;
+            }
+        };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        gradeFilter.setPopupBackgroundDrawable(AppUi.background(this, AppUi.SURFACE, 14));
         gradeFilter.setAdapter(adapter);
         gradeFilter.setSelection(selectedGrade);
         gradeFilter.setMinimumHeight(dp(48));
@@ -259,6 +275,18 @@ public class StatisticsActivity extends Activity {
                 }
             }
             gradeChart.setData(labels, answered, colors);
+        } catch (Exception error) {
+            // A stale or partially-created local database should not crash the statistics screen.
+            attemptsValue.setText("0");
+            totalValue.setText("0");
+            averageValue.setText("0.0");
+            highestValue.setText("0");
+            questionsValue.setText("0");
+            correctValue.setText("0");
+            accuracyValue.setText("0.0%");
+            accuracyProgress.setProgress(0);
+            empty.setVisibility(View.VISIBLE);
+            empty.setText(vi ? "Chưa có dữ liệu thống kê." : "No statistics data yet.");
         }
     }
 

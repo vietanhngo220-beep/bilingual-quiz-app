@@ -9,7 +9,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
     // Keep the schema compatible when switching between main and the statistics branch.
-    private static final int DATABASE_VERSION = 3;
+    // Keep this higher than databases created by the other development branches.
+    private static final int DATABASE_VERSION = 6;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -31,13 +32,31 @@ public class QuizDbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // Older development builds could have created a partial database. Ensure the
+        // base tables exist before applying column migrations.
+        db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, " +
+                "score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, " +
+                "grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, " +
+                "correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, " +
+                "explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
         if (oldVersion < 2) {
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_vi TEXT");
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_en TEXT");
+            addColumnIfMissing(db, "wrong_questions", "correct_answer_vi", "TEXT");
+            addColumnIfMissing(db, "wrong_questions", "correct_answer_en", "TEXT");
         }
         if (oldVersion < 3) {
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
+            addColumnIfMissing(db, "wrong_questions", "explanation_vi", "TEXT");
+            addColumnIfMissing(db, "wrong_questions", "explanation_en", "TEXT");
+        }
+    }
+
+    private void addColumnIfMissing(SQLiteDatabase db, String table, String column, String type) {
+        try {
+            db.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+        } catch (android.database.sqlite.SQLiteException ignored) {
+            // The column already exists in databases created by newer branches.
         }
     }
 
@@ -47,7 +66,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         values.put("score", score);
         values.put("total", total);
         values.put("created_at", System.currentTimeMillis());
-        return getWritableDatabase().insert("attempts", null, values);
+        return getWritableDatabase().insertOrThrow("attempts", null, values);
     }
 
     public long saveWrongQuestion(int questionId, int grade, String questionVi,
