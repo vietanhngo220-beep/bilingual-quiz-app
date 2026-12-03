@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /** Shows individual quiz attempts after opening history from statistics. */
 public class HistoryActivity extends Activity {
-    private static final String SELECTED_GRADE = "selectedGrade";
+    private static final String SELECTED_GRADE = StatisticsActivity.SELECTED_GRADE;
     private boolean vi;
     private int selectedGrade;
     private LinearLayout historyList;
@@ -27,7 +27,7 @@ public class HistoryActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
-        selectedGrade = savedInstanceState == null ? 0
+        selectedGrade = savedInstanceState == null ? getIntent().getIntExtra(SELECTED_GRADE, 0)
                 : savedInstanceState.getInt(SELECTED_GRADE, 0);
         LinearLayout screen = AppUi.screen(this, vi ? "Lịch sử làm bài" : "Quiz history", true);
         LinearLayout filterCard = AppUi.card(this);

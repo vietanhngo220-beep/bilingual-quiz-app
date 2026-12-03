@@ -92,7 +92,7 @@ public class QuizActivity extends Activity {
         score = correct ? 1 : 0;
 
         try (QuizDbHelper database = new QuizDbHelper(this)) {
-            database.saveAttempt(grade, score, 1);
+            database.savePracticeAttempt(grade, score, 1);
             if (!correct) {
                 database.saveWrongQuestion(question.id, grade, question.questionVi,
                         question.questionEn, question.getCorrectAnswer(true),

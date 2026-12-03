@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.vietanh.bilingualquiz.ui.AdminDashboardActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
@@ -103,6 +104,9 @@ public class MainActivity extends Activity {
                 vietnamese ? "Luyện thi trắc nghiệm THPT Quốc gia" : "Upper Secondary National Exam Prep",
                 vietnamese ? "Lớp 10–12 · 25 câu hỏi · Nội dung minh họa" : "Grades 10–12 · 25 questions · Sample content",
                 new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)}, 10, 12);
+        Button admin = AppUi.button(this, vietnamese ? "Quản trị" : "Admin", false);
+        admin.setOnClickListener(view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
+        AppUi.add(screen, admin, 18);
         // Keep the feature shortcuts low on the page, leaving the central area open for future content.
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);

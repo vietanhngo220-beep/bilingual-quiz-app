@@ -21,7 +21,7 @@ import com.vietanh.bilingualquiz.data.QuizDbHelper;
 
 /** Shared main layout combined with the statistics module and its saved filters. */
 public class StatisticsActivity extends Activity {
-    private static final String SELECTED_GRADE = "selectedGrade";
+    static final String SELECTED_GRADE = "selectedGrade";
     private boolean vi;
     private int selectedGrade;
     private TextView questionsValue;
@@ -98,7 +98,7 @@ public class StatisticsActivity extends Activity {
         questionsValue = value();
         correctValue = value();
         accuracyValue = value();
-        scoreRow(accuracyCard, vi ? "Số câu đã trả lời" : "Questions answered", questionsValue, false);
+        scoreRow(accuracyCard, vi ? "Tổng số câu trong bài" : "Assigned questions", questionsValue, false);
         scoreRow(accuracyCard, vi ? "Số câu đúng" : "Correct answers", correctValue, true);
         scoreRow(accuracyCard, vi ? "Tỷ lệ trả lời đúng" : "Accuracy", accuracyValue, true);
         accuracyProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -117,8 +117,8 @@ public class StatisticsActivity extends Activity {
         LinearLayout barCard = AppUi.card(this);
         add(barCard, AppUi.text(this, vi ? "Kết quả theo lớp" : "Results by grade",
                 18, AppUi.TEXT, true), 0);
-        add(barCard, AppUi.text(this, vi ? "Tổng số câu đã trả lời ở từng lớp"
-                : "Total questions answered by grade", 13, AppUi.MUTED, false), 4);
+        add(barCard, AppUi.text(this, vi ? "Tổng số câu trong các bài theo lớp"
+                : "Total assigned questions by grade", 13, AppUi.MUTED, false), 4);
         gradeChart = new StatisticsChartView(this, false, vi);
         add(barCard, gradeChart, 16);
         add(screen, barCard, 20);
@@ -134,7 +134,7 @@ public class StatisticsActivity extends Activity {
         legend.setOrientation(largeText ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         TextView correctLegend = AppUi.text(this, vi ? "●  Đúng" : "●  Correct",
                 14, AppUi.GREEN, false);
-        TextView wrongLegend = AppUi.text(this, vi ? "●  Sai" : "●  Incorrect",
+        TextView wrongLegend = AppUi.text(this, vi ? "●  Chưa đúng" : "●  Not correct",
                 14, Color.rgb(164, 78, 37), false);
         legend.addView(correctLegend);
         wrongLegend.setPadding(largeText ? 0 : dp(24), largeText ? dp(8) : 0, 0, 0);
@@ -154,10 +154,10 @@ public class StatisticsActivity extends Activity {
         Button wrongQuestions = AppUi.button(this,
                 vi ? "Xem câu sai" : "Review wrong questions", true);
         wrongQuestions.setOnClickListener(view -> startActivity(
-                new Intent(this, WrongQuestionsActivity.class)));
+                new Intent(this, WrongQuestionsActivity.class).putExtra(SELECTED_GRADE, selectedGrade)));
         add(review, wrongQuestions, 18);
         Button history = AppUi.button(this, vi ? "Lịch sử làm bài" : "Quiz history", false);
-        history.setOnClickListener(view -> startActivity(new Intent(this, HistoryActivity.class)));
+        history.setOnClickListener(view -> startActivity(new Intent(this, HistoryActivity.class).putExtra(SELECTED_GRADE, selectedGrade)));
         add(review, history, 12);
         add(screen, review, 12);
 
@@ -258,7 +258,7 @@ public class StatisticsActivity extends Activity {
                             : "No attempts yet. Your results will appear after you complete a practice quiz.")
                     : (vi ? "Chưa có bài làm cho lớp " + selectedGrade + "."
                             : "No attempts for grade " + selectedGrade + "."));
-            answerChart.setData(new String[]{vi ? "Đúng" : "Correct", vi ? "Sai" : "Incorrect"},
+            answerChart.setData(new String[]{vi ? "Đúng" : "Correct", vi ? "Chưa đúng" : "Not correct"},
                     new float[]{correct, Math.max(0, total - correct)},
                     new int[]{AppUi.GREEN, Color.rgb(164, 78, 37)});
             int first = selectedGrade == 0 ? 1 : selectedGrade;

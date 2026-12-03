@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 
 public class WrongQuestionsActivity extends Activity {
-    private static final String SELECTED_GRADE = "selectedGrade";
+    private static final String SELECTED_GRADE = StatisticsActivity.SELECTED_GRADE;
     private boolean vi;
     private int selectedGrade;
     private LinearLayout questionList;
@@ -29,7 +29,7 @@ public class WrongQuestionsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
-        selectedGrade = savedInstanceState == null ? 0
+        selectedGrade = savedInstanceState == null ? getIntent().getIntExtra(SELECTED_GRADE, 0)
                 : savedInstanceState.getInt(SELECTED_GRADE, 0);
         LinearLayout screen = AppUi.screen(this, vi ? "Câu hỏi sai" : "Wrong questions", true);
         LinearLayout filterCard = AppUi.card(this);
