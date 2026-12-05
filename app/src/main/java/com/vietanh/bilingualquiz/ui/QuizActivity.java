@@ -2,6 +2,7 @@ package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.StateListDrawable;
@@ -24,13 +25,13 @@ import com.vietanh.bilingualquiz.model.Question;
 import java.util.List;
 
 public class QuizActivity extends Activity {
-
     private int gradeId;
     private List<Question> questions;
     private int currentIndex = 0;
     private int[] selectedIndices;
     private boolean[] answered;
     private boolean[] isCorrectState;
+    private boolean isSubmitted = false;
 
     private LinearLayout rootContainer;
     private LinearLayout contentCardContainer;
@@ -72,7 +73,8 @@ public class QuizActivity extends Activity {
         langToggle.setOnClickListener(v -> {
             boolean currentVi = LanguageSettings.isVietnamese(this);
             LanguageSettings.setVietnamese(this, !currentVi);
-            recreate();
+            langToggle.setText(!currentVi ? "EN" : "VI");
+            showQuestion(currentIndex);
         });
 
         LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
@@ -298,18 +300,30 @@ public class QuizActivity extends Activity {
     }
 
     private void finishQuiz() {
+        if (isSubmitted) return;
+        isSubmitted = true;
+
         int correctCount = 0;
+        int answeredCount = 0;
         for (int i = 0; i < questions.size(); i++) {
-            if (answered[i] && isCorrectState[i]) {
-                correctCount++;
+            if (answered[i]) {
+                answeredCount++;
+                if (isCorrectState[i]) {
+                    correctCount++;
+                }
             }
         }
+        int unansweredCount = questions.size() - answeredCount;
 
         QuizDbHelper db = new QuizDbHelper(this);
         db.saveAttempt(gradeId, correctCount, questions.size());
 
-        boolean vi = LanguageSettings.isVietnamese(this);
-        Toast.makeText(this, (vi ? "Hoàn thành bài! Điểm: " : "Quiz completed! Score: ") + correctCount + "/" + questions.size(), Toast.LENGTH_LONG).show();
+        Intent intent = new Intent(this, QuizResultActivity.class);
+        intent.putExtra("grade", gradeId);
+        intent.putExtra("score", correctCount);
+        intent.putExtra("total", questions.size());
+        intent.putExtra("unanswered", unansweredCount);
+        startActivity(intent);
         finish();
     }
 }

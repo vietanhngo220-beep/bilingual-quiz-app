@@ -136,4 +136,15 @@ public class DataAndPracticeTest {
                     .check(matches(isDisplayed()));
         }
     }
+
+    @Test
+    public void test5_allGradesHave25Questions() {
+        repository.importQuestionsFromAssetsIfNeeded();
+        Assert.assertEquals("Total question count should be 300", 300, repository.getTotalQuestionCount());
+
+        for (int g = 1; g <= 12; g++) {
+            List<Question> list = repository.getQuestionsByGrade(g);
+            Assert.assertEquals("Grade " + g + " should have exactly 25 questions", 25, list.size());
+        }
+    }
 }
