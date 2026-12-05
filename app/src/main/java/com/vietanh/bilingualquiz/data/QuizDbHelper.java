@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 /** Stores quiz attempts, wrong questions, questions, and user answers safely without data loss. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -38,7 +38,8 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "option_2 TEXT, " +
                 "option_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT)");
+                "explanation TEXT, " +
+                "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "question_id INTEGER NOT NULL, " +
@@ -56,6 +57,13 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
+        }
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
+            } catch (Exception e) {
+                // Column might already exist
+            }
         }
         // Safe upgrade without dropping existing tables or losing user data
         db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
@@ -79,7 +87,8 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "option_2 TEXT, " +
                 "option_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT)");
+                "explanation TEXT, " +
+                "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "question_id INTEGER NOT NULL, " +
@@ -100,7 +109,6 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     public long saveWrongQuestion(int questionId, int grade, String questionVi,
                                   String questionEn, String correctAnswer) {
         SQLiteDatabase db = getWritableDatabase();
-        // Prevent duplicate wrong question records for the same question_id
         db.delete("wrong_questions", "question_id = ?", new String[]{String.valueOf(questionId)});
         ContentValues values = new ContentValues();
         values.put("question_id", questionId);
@@ -114,7 +122,6 @@ public class QuizDbHelper extends SQLiteOpenHelper {
 
     public long saveUserAnswer(int questionId, int selectedIndex, boolean isCorrect) {
         SQLiteDatabase db = getWritableDatabase();
-        // Prevent duplicate user answer records for the same question_id in current session
         db.delete("user_answers", "question_id = ?", new String[]{String.valueOf(questionId)});
         ContentValues values = new ContentValues();
         values.put("question_id", questionId);
@@ -125,7 +132,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     }
 
     public int getTotalQuestionCount() {
-        return getInt("SELECT COUNT(*) FROM questions");
+        return getInt("SELECT COUNT(*) FROM questions WHERE is_hidden = 0");
     }
 
     public int getAttemptCount() {

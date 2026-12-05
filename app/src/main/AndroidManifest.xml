@@ -11,5 +11,7 @@
         <activity android:name=".ui.StatisticsActivity" />
         <activity android:name=".ui.WrongQuestionsActivity" />
         <activity android:name=".ui.QuizResultActivity" />
+        <activity android:name=".ui.AdminActivity" />
+        <activity android:name=".ui.QuestionFormActivity" />
     </application>
 </manifest>

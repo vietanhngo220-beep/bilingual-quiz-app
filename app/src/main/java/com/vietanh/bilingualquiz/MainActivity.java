@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 
 import com.vietanh.bilingualquiz.data.QuestionRepository;
+import com.vietanh.bilingualquiz.ui.AdminActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
@@ -27,6 +28,19 @@ public class MainActivity extends Activity {
 
         LinearLayout languageRow = new LinearLayout(this);
         languageRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+
+        Button adminBtn = AppUi.button(this, "Admin", false);
+        adminBtn.setTextSize(14);
+        adminBtn.setMinHeight(AppUi.dp(this, 48));
+        adminBtn.setMinimumHeight(AppUi.dp(this, 48));
+        adminBtn.setPadding(AppUi.dp(this, 12), AppUi.dp(this, 8),
+                AppUi.dp(this, 12), AppUi.dp(this, 8));
+        adminBtn.setOnClickListener(view -> startActivity(new Intent(this, AdminActivity.class)));
+        LinearLayout.LayoutParams adminParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        adminParams.rightMargin = AppUi.dp(this, 8);
+        languageRow.addView(adminBtn, adminParams);
+
         Button language = AppUi.button(this, vietnamese ? "EN" : "VI", false);
         language.setTextSize(14);
         language.setMinHeight(AppUi.dp(this, 48));
@@ -42,6 +56,7 @@ public class MainActivity extends Activity {
         languageRow.addView(language, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AppUi.add(screen, languageRow, 0);
+
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Ôn tập trắc nghiệm"
                 : "Multiple-choice practice", 20, AppUi.TEXT, true), 8);
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Chọn cấp học để bắt đầu luyện tập."
