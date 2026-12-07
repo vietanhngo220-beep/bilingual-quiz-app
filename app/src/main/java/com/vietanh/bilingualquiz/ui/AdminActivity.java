@@ -13,8 +13,8 @@ import android.text.TextWatcher;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,6 +40,7 @@ public class AdminActivity extends Activity {
 
     private QuestionRepository repository;
     private LinearLayout listContainer;
+    private LinearLayout gradeFilterRow;
     private EditText searchInput;
     private int currentGradeFilter = 0; // 0 = All
 
@@ -88,12 +89,17 @@ public class AdminActivity extends Activity {
         boolean vi = LanguageSettings.isVietnamese(this);
         LinearLayout screen = AppUi.screen(this, vi ? "Quản lý câu hỏi (Admin)" : "Question Management (Admin)", true);
 
-        // Placeholder navigation buttons for Members B & C
+        // Navigation buttons for Members B & C
         LinearLayout navPlaceholders = new LinearLayout(this);
         navPlaceholders.setOrientation(LinearLayout.HORIZONTAL);
+
         Button mockConfigBtn = AppUi.button(this, vi ? "Cấu hình thi thử" : "Mock Exam Config", false);
         mockConfigBtn.setTextSize(13);
-        mockConfigBtn.setOnClickListener(v -> Toast.makeText(this, vi ? "Cấu hình thi thử: Đang phát triển" : "Mock Exam Config: Under development", Toast.LENGTH_SHORT).show());
+        mockConfigBtn.setOnClickListener(v -> {
+            Intent intent = new Intent(this, AdminExamConfigActivity.class);
+            startActivity(intent);
+        });
+
         Button statsDashBtn = AppUi.button(this, vi ? "Dashboard thống kê" : "Stats Dashboard", false);
         statsDashBtn.setTextSize(13);
         statsDashBtn.setOnClickListener(v -> Toast.makeText(this, vi ? "Dashboard thống kê: Đang phát triển" : "Stats Dashboard: Under development", Toast.LENGTH_SHORT).show());
@@ -101,6 +107,7 @@ public class AdminActivity extends Activity {
         LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp1.rightMargin = AppUi.dp(this, 6);
         navPlaceholders.addView(mockConfigBtn, lp1);
+
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp2.leftMargin = AppUi.dp(this, 6);
         navPlaceholders.addView(statsDashBtn, lp2);
@@ -156,15 +163,33 @@ public class AdminActivity extends Activity {
         AppUi.add(screen, searchInput, 12);
 
         // Grade filter buttons row (All, 1..12)
-        ScrollView gradeScroll = new ScrollView(this);
+        HorizontalScrollView gradeScroll = new HorizontalScrollView(this);
         gradeScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout gradeFilterRow = new LinearLayout(this);
+        gradeFilterRow = new LinearLayout(this);
         gradeFilterRow.setOrientation(LinearLayout.HORIZONTAL);
+        renderGradeFilterButtons();
+        gradeScroll.addView(gradeFilterRow);
+        AppUi.add(screen, gradeScroll, 12);
+
+        // Question List Container
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        AppUi.add(screen, listContainer, 16);
+
+        refreshQuestionList();
+    }
+
+    private void renderGradeFilterButtons() {
+        if (gradeFilterRow == null) return;
+        gradeFilterRow.removeAllViews();
+        boolean vi = LanguageSettings.isVietnamese(this);
+
         Button allBtn = AppUi.button(this, vi ? "Tất cả" : "All", currentGradeFilter == 0);
         allBtn.setMinHeight(AppUi.dp(this, 36));
         allBtn.setMinimumHeight(AppUi.dp(this, 36));
         allBtn.setOnClickListener(v -> {
             currentGradeFilter = 0;
+            renderGradeFilterButtons();
             refreshQuestionList();
         });
         gradeFilterRow.addView(allBtn);
@@ -179,19 +204,11 @@ public class AdminActivity extends Activity {
             gBtn.setLayoutParams(gp);
             gBtn.setOnClickListener(v -> {
                 currentGradeFilter = gradeVal;
+                renderGradeFilterButtons();
                 refreshQuestionList();
             });
             gradeFilterRow.addView(gBtn);
         }
-        gradeScroll.addView(gradeFilterRow);
-        AppUi.add(screen, gradeScroll, 12);
-
-        // Question List Container
-        listContainer = new LinearLayout(this);
-        listContainer.setOrientation(LinearLayout.VERTICAL);
-        AppUi.add(screen, listContainer, 16);
-
-        refreshQuestionList();
     }
 
     private void refreshQuestionList() {

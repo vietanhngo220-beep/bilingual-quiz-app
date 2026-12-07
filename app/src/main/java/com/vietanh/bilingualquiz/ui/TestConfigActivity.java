@@ -2,6 +2,7 @@ package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -10,8 +11,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
+import com.vietanh.bilingualquiz.data.ExamConfigStorage;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.model.TestConfig;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public class TestConfigActivity extends Activity {
     private boolean vi;
@@ -22,6 +27,7 @@ public class TestConfigActivity extends Activity {
     private String selectedDifficulty = "all";
 
     private int availableQuestions = 0;
+    private ExamConfigStorage.GradeExamConfig adminConfig;
 
     private static final int[][] LEVEL_GRADES = {
             {1, 2, 3, 4, 5},
@@ -33,10 +39,19 @@ public class TestConfigActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
+        applyAdminDefaults(selectedGrade);
         render();
     }
 
+    private void applyAdminDefaults(int grade) {
+        adminConfig = ExamConfigStorage.getConfig(this, grade);
+        selectedCount = adminConfig.defaultCount;
+        selectedMinutes = adminConfig.defaultMinutes;
+    }
+
     private void render() {
+        adminConfig = ExamConfigStorage.getConfig(this, selectedGrade);
+
         LinearLayout screen = AppUi.screen(this, vi ? "Cấu hình thi thử" : "Mock Exam Setup", true);
         AppUi.add(screen, AppUi.text(this,
                 vi ? "Chọn cấp học, lớp, số câu hỏi và thời lượng làm bài."
@@ -58,20 +73,21 @@ public class TestConfigActivity extends Activity {
             btn.setTextSize(13);
             btn.setOnClickListener(v -> {
                 selectedLevel = lvl;
-                selectedGrade = LEVEL_GRADES[lvl][0]; // mặc định chọn lớp đầu của cấp đó
+                selectedGrade = LEVEL_GRADES[lvl][0];
+                applyAdminDefaults(selectedGrade);
                 render();
             });
             addEqual(levelRow, btn);
         }
         AppUi.add(gradeCard, levelRow, 12);
 
-        // Danh sách lớp thuộc cấp đã chọn
         LinearLayout gradeRow = horizontalRow();
         for (int g : LEVEL_GRADES[selectedLevel]) {
             Button btn = AppUi.button(this, String.valueOf(g), selectedGrade == g);
             btn.setTextSize(14);
             btn.setOnClickListener(v -> {
                 selectedGrade = g;
+                applyAdminDefaults(selectedGrade);
                 render();
             });
             addEqual(gradeRow, btn);
@@ -84,16 +100,31 @@ public class TestConfigActivity extends Activity {
                         + " • " + (vi ? "Số câu hiện có: " : "Available: ") + availableQuestions,
                 13, AppUi.MUTED, false);
         AppUi.add(gradeCard, availableInfo, 10);
+
+        // Hiển thị trạng thái công khai từ Admin
+        if (!adminConfig.isPublished) {
+            TextView lockedWarning = AppUi.text(this,
+                    vi ? "⚠ Bộ đề lớp này hiện đang tạm khóa bởi Quản trị viên."
+                            : "⚠ This grade's exam set is currently locked by Admin.",
+                    13, Color.rgb(180, 50, 40), true);
+            AppUi.add(gradeCard, lockedWarning, 6);
+        }
+
         AppUi.add(screen, gradeCard, 18);
 
-        // 2. Số câu hỏi
+        // 2. Số câu hỏi (gồm cả mức mặc định của Admin nếu khác 5, 10, 20)
         LinearLayout countCard = AppUi.card(this);
         AppUi.add(countCard, AppUi.text(this, vi ? "Số lượng câu hỏi" : "Question count",
                 16, AppUi.TEXT, true), 0);
         LinearLayout countRow = horizontalRow();
-        int[] counts = {5, 10, 20};
-        for (int c : counts) {
+        Set<Integer> countOptions = new LinkedHashSet<>();
+        countOptions.add(adminConfig.defaultCount);
+        countOptions.add(5);
+        countOptions.add(10);
+        countOptions.add(20);
+        for (int c : countOptions) {
             Button btn = AppUi.button(this, c + (vi ? " câu" : " Qs"), selectedCount == c);
+            btn.setTextSize(13);
             btn.setOnClickListener(v -> {
                 selectedCount = c;
                 render();
@@ -103,14 +134,19 @@ public class TestConfigActivity extends Activity {
         AppUi.add(countCard, countRow, 12);
         AppUi.add(screen, countCard, 14);
 
-        // 3. Thời lượng
+        // 3. Thời lượng (gồm cả thời lượng mặc định của Admin nếu khác 1, 5, 15)
         LinearLayout timeCard = AppUi.card(this);
         AppUi.add(timeCard, AppUi.text(this, vi ? "Thời gian làm bài" : "Time limit",
                 16, AppUi.TEXT, true), 0);
         LinearLayout timeRow = horizontalRow();
-        int[] times = {1, 5, 15};
-        for (int m : times) {
+        Set<Integer> timeOptions = new LinkedHashSet<>();
+        timeOptions.add(adminConfig.defaultMinutes);
+        timeOptions.add(1);
+        timeOptions.add(5);
+        timeOptions.add(15);
+        for (int m : timeOptions) {
             Button btn = AppUi.button(this, m + (vi ? " phút" : " min"), selectedMinutes == m);
+            btn.setTextSize(13);
             btn.setOnClickListener(v -> {
                 selectedMinutes = m;
                 render();
@@ -143,12 +179,17 @@ public class TestConfigActivity extends Activity {
         AppUi.add(screen, diffCard, 14);
 
         // Nút bắt đầu
-        Button startBtn = AppUi.button(this, vi ? "Bắt đầu làm bài" : "Start Exam", true);
+        Button startBtn = AppUi.button(this, vi ? "Bắt đầu làm bài" : "Start Exam", adminConfig.isPublished);
         startBtn.setOnClickListener(v -> startExam());
         AppUi.add(screen, startBtn, 22);
     }
 
     private void startExam() {
+        if (!adminConfig.isPublished) {
+            Toast.makeText(this, vi ? "Bộ đề lớp này đang bị Admin khóa, không thể thi thử!"
+                    : "This grade's exam set is locked by Admin!", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (availableQuestions == 0) {
             Toast.makeText(this, vi ? "Chưa có câu hỏi cho lớp này."
                     : "No questions available for this grade.", Toast.LENGTH_SHORT).show();

@@ -30,5 +30,8 @@
         <!-- Activities của Admin -->
         <activity android:name=".ui.AdminActivity" />
         <activity android:name=".ui.QuestionFormActivity" />
+        <activity android:name=".ui.AdminActivity" />
+        <activity android:name=".ui.QuestionFormActivity" />
+        <activity android:name=".ui.AdminExamConfigActivity" />
     </application>
 </manifest>
