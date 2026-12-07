@@ -18,6 +18,7 @@
         <activity android:name=".ui.GradeSelectionActivity" />
         <activity android:name=".ui.StatisticsActivity" />
         <activity android:name=".ui.WrongQuestionsActivity" />
+        <activity android:name=".ui.QuizResultActivity" />
 
         <!-- Activities của Thành viên B -->
         <activity android:name=".ui.TestConfigActivity" />
@@ -25,5 +26,9 @@
         <activity android:name=".ui.ResultActivity" />
         <activity android:name=".ui.ReviewActivity" />
         <activity android:name=".ui.HistoryActivity" />
+
+        <!-- Activities của Admin -->
+        <activity android:name=".ui.AdminActivity" />
+        <activity android:name=".ui.QuestionFormActivity" />
     </application>
 </manifest>

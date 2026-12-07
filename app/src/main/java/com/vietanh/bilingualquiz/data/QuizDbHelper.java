@@ -11,11 +11,10 @@ import com.vietanh.bilingualquiz.model.ExamAnswer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Stores quiz attempts, detailed exam answers, and questions answered incorrectly. */
+/** Stores quiz attempts, detailed exam answers, wrong questions, questions, and user answers. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
-    // Keep the schema compatible when switching between main and the statistics branch.
-    private static final int DATABASE_VERSION = 4;
+    private static final int DATABASE_VERSION = 6;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -39,6 +38,25 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "question_vi TEXT, question_en TEXT, " +
                 "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
                 "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE questions (" +
+                "id INTEGER PRIMARY KEY, " +
+                "grade INTEGER NOT NULL, " +
+                "subject TEXT, " +
+                "question_vi TEXT NOT NULL, " +
+                "question_en TEXT, " +
+                "option_0 TEXT, " +
+                "option_1 TEXT, " +
+                "option_2 TEXT, " +
+                "option_3 TEXT, " +
+                "correct_index INTEGER NOT NULL, " +
+                "explanation TEXT, " +
+                "is_hidden INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE user_answers (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "question_id INTEGER NOT NULL, " +
+                "selected_index INTEGER NOT NULL, " +
+                "is_correct INTEGER NOT NULL, " +
+                "timestamp INTEGER NOT NULL)");
     }
 
     @Override
@@ -51,14 +69,49 @@ public class QuizDbHelper extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
         }
-        if (oldVersion < 4) {
-            db.execSQL("CREATE TABLE IF NOT EXISTS exam_answers (" +
-                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                    "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
-                    "question_vi TEXT, question_en TEXT, " +
-                    "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
-                    "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
+            } catch (Exception e) {
+                // Column might already exist
+            }
         }
+        // Safe upgrade without dropping existing tables or losing user data
+        db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, " +
+                "created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, " +
+                "grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, " +
+                "correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, " +
+                "explanation_vi TEXT, explanation_en TEXT, " +
+                "created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS exam_answers (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
+                "question_vi TEXT, question_en TEXT, " +
+                "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
+                "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS questions (" +
+                "id INTEGER PRIMARY KEY, " +
+                "grade INTEGER NOT NULL, " +
+                "subject TEXT, " +
+                "question_vi TEXT NOT NULL, " +
+                "question_en TEXT, " +
+                "option_0 TEXT, " +
+                "option_1 TEXT, " +
+                "option_2 TEXT, " +
+                "option_3 TEXT, " +
+                "correct_index INTEGER NOT NULL, " +
+                "explanation TEXT, " +
+                "is_hidden INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "question_id INTEGER NOT NULL, " +
+                "selected_index INTEGER NOT NULL, " +
+                "is_correct INTEGER NOT NULL, " +
+                "timestamp INTEGER NOT NULL)");
     }
 
     public long saveAttempt(int grade, int score, int total) {
@@ -72,6 +125,8 @@ public class QuizDbHelper extends SQLiteOpenHelper {
 
     public long saveWrongQuestion(int questionId, int grade, String questionVi,
                                   String questionEn, String correctAnswer) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("wrong_questions", "question_id = ?", new String[]{String.valueOf(questionId)});
         ContentValues values = new ContentValues();
         values.put("question_id", questionId);
         values.put("grade", grade);
@@ -79,7 +134,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         values.put("question_en", questionEn);
         values.put("correct_answer", correctAnswer);
         values.put("created_at", System.currentTimeMillis());
-        return getWritableDatabase().insert("wrong_questions", null, values);
+        return db.insert("wrong_questions", null, values);
     }
 
     public long saveExamAnswer(long attemptId, ExamAnswer ans) {
@@ -120,6 +175,21 @@ public class QuizDbHelper extends SQLiteOpenHelper {
             }
         }
         return list;
+    }
+
+    public long saveUserAnswer(int questionId, int selectedIndex, boolean isCorrect) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("user_answers", "question_id = ?", new String[]{String.valueOf(questionId)});
+        ContentValues values = new ContentValues();
+        values.put("question_id", questionId);
+        values.put("selected_index", selectedIndex);
+        values.put("is_correct", isCorrect ? 1 : 0);
+        values.put("timestamp", System.currentTimeMillis());
+        return db.insert("user_answers", null, values);
+    }
+
+    public int getTotalQuestionCount() {
+        return getInt("SELECT COUNT(*) FROM questions WHERE is_hidden = 0");
     }
 
     public int getAttemptCount() {

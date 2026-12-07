@@ -11,6 +11,8 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
+import com.vietanh.bilingualquiz.data.QuestionRepository;
+import com.vietanh.bilingualquiz.ui.AdminActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
 import com.vietanh.bilingualquiz.ui.HistoryActivity;
@@ -18,19 +20,29 @@ import com.vietanh.bilingualquiz.ui.StatisticsActivity;
 import com.vietanh.bilingualquiz.ui.TestConfigActivity;
 
 public class MainActivity extends Activity {
-    private static final String SETTINGS = "settings";
-    private static final String LANGUAGE_KEY = "vietnamese";
     private boolean vietnamese;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        vietnamese = getSharedPreferences(SETTINGS, MODE_PRIVATE)
-                .getBoolean(LANGUAGE_KEY, true);
+        vietnamese = LanguageSettings.isVietnamese(this);
         LinearLayout screen = AppUi.screen(this, "Bilingual Quiz", false);
 
         LinearLayout languageRow = new LinearLayout(this);
         languageRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+
+        Button adminBtn = AppUi.button(this, "Admin", false);
+        adminBtn.setTextSize(14);
+        adminBtn.setMinHeight(AppUi.dp(this, 48));
+        adminBtn.setMinimumHeight(AppUi.dp(this, 48));
+        adminBtn.setPadding(AppUi.dp(this, 12), AppUi.dp(this, 8),
+                AppUi.dp(this, 12), AppUi.dp(this, 8));
+        adminBtn.setOnClickListener(view -> startActivity(new Intent(this, AdminActivity.class)));
+        LinearLayout.LayoutParams adminParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        adminParams.rightMargin = AppUi.dp(this, 8);
+        languageRow.addView(adminBtn, adminParams);
+
         Button language = AppUi.button(this, vietnamese ? "EN" : "VI", false);
         language.setTextSize(14);
         language.setMinHeight(AppUi.dp(this, 48));
@@ -40,8 +52,7 @@ public class MainActivity extends Activity {
         language.setContentDescription(vietnamese ? "Chuyển sang tiếng Anh" : "Switch to Vietnamese");
         language.setOnClickListener(view -> {
             vietnamese = !vietnamese;
-            getSharedPreferences(SETTINGS, MODE_PRIVATE).edit()
-                    .putBoolean(LANGUAGE_KEY, vietnamese).apply();
+            LanguageSettings.setVietnamese(this, vietnamese);
             recreate();
         });
         languageRow.addView(language, new LinearLayout.LayoutParams(
@@ -52,6 +63,11 @@ public class MainActivity extends Activity {
                 : "Multiple-choice practice", 20, AppUi.TEXT, true), 8);
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Chọn cấp học để bắt đầu luyện tập."
                 : "Choose a school level to start practising.", 15, AppUi.MUTED, false), 6);
+
+        QuestionRepository repo = new QuestionRepository(this);
+        repo.importQuestionsFromAssetsIfNeeded();
+        int totalQuestions = repo.getTotalQuestionCount();
+        AppUi.add(screen, AppUi.text(this, (vietnamese ? "Tổng số câu hỏi trong CSDL: " : "Total questions in DB: ") + totalQuestions, 14, AppUi.BLUE, true), 4);
 
         addLevel(screen, vietnamese ? "Cấp tiểu học" : "Primary school", 1, 5);
         addLevel(screen, vietnamese ? "Cấp trung học cơ sở" : "Lower secondary school", 6, 9);
