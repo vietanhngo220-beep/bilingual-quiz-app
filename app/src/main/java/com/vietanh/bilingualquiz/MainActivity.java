@@ -96,8 +96,12 @@ public class MainActivity extends Activity {
                 new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)});
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        addFeatureTile(bottomBar, vietnamese ? "Cấp học" : "Levels", vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
-        addFeatureTile(bottomBar, vietnamese ? "Thống kê" : "Analytics", vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
+        addFeatureTile(bottomBar, "📚", vietnamese ? "Cấp học" : "Levels", vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
+        addFeatureTile(bottomBar, "📝", vietnamese ? "Thi thử" : "Mock test",
+                vietnamese ? "Chưa khả dụng" : "Unavailable", Color.rgb(255, 177, 92), null);
+        addFeatureTile(bottomBar, "📊", vietnamese ? "Thống kê" : "Analytics", vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
+        addFeatureTile(bottomBar, "🕘", vietnamese ? "Lịch sử" : "History",
+                vietnamese ? "Chưa khả dụng" : "Unavailable", Color.rgb(180, 140, 255), null);
         bottomBar.setPadding(AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 6));
         GradientDrawable barBackground = AppUi.background(this, AppUi.SURFACE, 20);
         barBackground.setStroke(AppUi.dp(this, 1), AppUi.BORDER);
@@ -109,18 +113,20 @@ public class MainActivity extends Activity {
         page.requestApplyInsets();
     }
 
-    private void addFeatureTile(LinearLayout row, String title, String subtitle, int accent, View.OnClickListener listener) {
+    private void addFeatureTile(LinearLayout row, String symbol, String title, String subtitle, int accent, View.OnClickListener listener) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setPadding(AppUi.dp(this, 2), AppUi.dp(this, 4), AppUi.dp(this, 2), AppUi.dp(this, 3));
         tile.setMinimumHeight(AppUi.dp(this, 56));
-        tile.setFocusable(true);
-        tile.setClickable(true);
+        boolean available = listener != null;
+        tile.setEnabled(available);
+        tile.setFocusable(available);
+        tile.setAlpha(available ? 1f : 0.55f);
         tile.setContentDescription(title + ", " + subtitle);
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(AppUi.LIGHT_BLUE), null, null));
         TextView icon = new TextView(this);
-        icon.setText(accent == AppUi.BLUE ? "📊" : "📚");
+        icon.setText(symbol);
         icon.setTextSize(23);
         icon.setTypeface(null, Typeface.BOLD);
         icon.setTextColor(accent);
@@ -129,7 +135,7 @@ public class MainActivity extends Activity {
         TextView label = AppUi.text(this, title, 11, AppUi.TEXT, true);
         label.setGravity(Gravity.CENTER);
         tile.addView(label);
-        tile.setOnClickListener(listener);
+        if (available) tile.setOnClickListener(listener);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         params.leftMargin = AppUi.dp(this, 5);
         params.rightMargin = AppUi.dp(this, 5);
