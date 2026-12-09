@@ -1,20 +1,25 @@
 package com.vietanh.bilingualquiz;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.vietanh.bilingualquiz.ui.AdminActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
@@ -47,7 +52,7 @@ public class MainActivity extends Activity {
         LinearLayout centeredContent = new LinearLayout(this);
         centeredContent.setGravity(Gravity.CENTER_HORIZONTAL);
         centeredContent.addView(screen, new LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.ScrollView contentScroll = new android.widget.ScrollView(this);
+        ScrollView contentScroll = new ScrollView(this);
         contentScroll.setFillViewport(true);
         contentScroll.setClipToPadding(false);
         contentScroll.addView(centeredContent);
@@ -59,6 +64,16 @@ public class MainActivity extends Activity {
         titleBox.setOrientation(LinearLayout.VERTICAL);
         AppUi.add(titleBox, AppUi.text(this, "Bilingual Quiz", 26, AppUi.TEXT, true), 0);
         AppUi.add(titleBox, AppUi.text(this, vietnamese ? "Ứng dụng ôn tập trắc nghiệm" : "Bilingual Practice App", 13, AppUi.MUTED, false), 2);
+
+        Button adminBtn = AppUi.button(this, "Admin", false);
+        adminBtn.setTextSize(12);
+        adminBtn.setMinHeight(AppUi.dp(this, 42));
+        adminBtn.setMinimumHeight(AppUi.dp(this, 42));
+        adminBtn.setPadding(AppUi.dp(this, 10), AppUi.dp(this, 6), AppUi.dp(this, 10), AppUi.dp(this, 6));
+        adminBtn.setOnClickListener(view -> startActivity(new Intent(this, AdminActivity.class)));
+        LinearLayout.LayoutParams adminParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        adminParams.rightMargin = AppUi.dp(this, 6);
+
         Button language = AppUi.button(this, "VI / EN", false);
         language.setTextSize(12);
         language.setMinHeight(AppUi.dp(this, 42));
@@ -71,6 +86,7 @@ public class MainActivity extends Activity {
             recreate();
         });
         header.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        header.addView(adminBtn, adminParams);
         header.addView(language, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AppUi.add(screen, header, 0);
 
@@ -160,8 +176,8 @@ public class MainActivity extends Activity {
     }
 
     private void showLevelDialog() {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout container = AppUi.card(this);
         container.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18));
         AppUi.add(container, AppUi.text(this, vietnamese ? "Chọn cấp học" : "Choose level", 23, AppUi.TEXT, true), 0);
@@ -172,14 +188,14 @@ public class MainActivity extends Activity {
         dialog.setContentView(container);
         dialog.show();
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             int screenWidth = getResources().getDisplayMetrics().widthPixels;
             int dialogWidth = Math.min(AppUi.dp(this, 360), screenWidth - AppUi.dp(this, 40));
             dialog.getWindow().setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
 
-    private void addDialogOption(LinearLayout root, android.app.Dialog dialog, String name, String subtitle, int color, int first, int last) {
+    private void addDialogOption(LinearLayout root, Dialog dialog, String name, String subtitle, int color, int first, int last) {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.HORIZONTAL);
         item.setGravity(Gravity.CENTER_VERTICAL);
