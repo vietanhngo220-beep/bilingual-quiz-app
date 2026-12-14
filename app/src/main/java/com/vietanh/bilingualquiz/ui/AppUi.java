@@ -14,14 +14,15 @@ import android.widget.TextView;
 
 /** Shared colors, spacing and controls for programmatic app screens. */
 public final class AppUi {
-    public static final int BACKGROUND = Color.rgb(246, 249, 253);
-    public static final int SURFACE = Color.WHITE;
-    public static final int BLUE = Color.rgb(24, 74, 128);
-    public static final int TEXT = Color.rgb(23, 43, 70);
-    public static final int MUTED = Color.rgb(82, 100, 122);
-    public static final int BORDER = Color.rgb(223, 231, 241);
-    public static final int GREEN = Color.rgb(22, 114, 75);
-    public static final int LIGHT_BLUE = Color.rgb(234, 242, 252);
+    // Dark study dashboard palette inspired by Material 3 surfaces and vibrant accents.
+    public static final int BACKGROUND = Color.rgb(10, 17, 35);
+    public static final int SURFACE = Color.rgb(19, 29, 53);
+    public static final int BLUE = Color.rgb(76, 124, 255);
+    public static final int TEXT = Color.rgb(244, 247, 255);
+    public static final int MUTED = Color.rgb(157, 170, 200);
+    public static final int BORDER = Color.rgb(40, 56, 89);
+    public static final int GREEN = Color.rgb(61, 205, 151);
+    public static final int LIGHT_BLUE = Color.rgb(31, 47, 82);
 
     private AppUi() { }
 
@@ -29,11 +30,7 @@ public final class AppUi {
     public static LinearLayout screen(android.app.Activity activity, String title, boolean withBack) {
         activity.getWindow().setStatusBarColor(BACKGROUND);
         activity.getWindow().setNavigationBarColor(BACKGROUND);
-        int systemBars = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            systemBars |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        }
-        activity.getWindow().getDecorView().setSystemUiVisibility(systemBars);
+        activity.getWindow().getDecorView().setSystemUiVisibility(0);
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(BACKGROUND);
@@ -56,9 +53,9 @@ public final class AppUi {
             back.setCompoundDrawablesRelative(backIcon(activity), null, null, null);
             back.setCompoundDrawablePadding(dp(activity, 6));
             back.setContentDescription(vi ? "Quay lại màn hình trước" : "Go back to the previous screen");
-            back.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(35, 24, 74, 128)),
+            back.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(45, 120, 150, 255)),
                     background(activity, LIGHT_BLUE, 12),
-                    background(activity, Color.WHITE, 12)));
+                    background(activity, SURFACE, 12)));
             back.setOnClickListener(view -> activity.finish());
             toolbar.addView(back, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -70,14 +67,16 @@ public final class AppUi {
         scroll.setClipToPadding(true);
         LinearLayout center = new LinearLayout(activity);
         center.setGravity(Gravity.CENTER_HORIZONTAL);
-        center.setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 24));
+        center.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 28));
         scroll.addView(center);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         int width = activity.getResources().getConfiguration().screenWidthDp > 680
                 ? dp(activity, 640) : ViewGroup.LayoutParams.MATCH_PARENT;
         center.addView(content, new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
-        add(content, text(activity, title, 28, TEXT, true), 8);
+        TextView pageTitle = text(activity, title, 26, TEXT, true);
+        pageTitle.setLetterSpacing(0.01f);
+        add(content, pageTitle, 8);
         page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         activity.setContentView(page);
         page.requestApplyInsets();
@@ -134,6 +133,7 @@ public final class AppUi {
         GradientDrawable shape = background(context, SURFACE, 20);
         shape.setStroke(dp(context, 1), BORDER);
         card.setBackground(shape);
+        card.setElevation(dp(context, 2));
         return card;
     }
 
@@ -156,17 +156,17 @@ public final class AppUi {
         button.setGravity(Gravity.CENTER);
         button.setMinWidth(0);
         button.setMinimumWidth(0);
-        button.setMinHeight(dp(context, 52));
-        button.setMinimumHeight(dp(context, 52));
+        button.setMinHeight(dp(context, 54));
+        button.setMinimumHeight(dp(context, 54));
         button.setPadding(dp(context, 16), dp(context, 12),
                 dp(context, 16), dp(context, 12));
         GradientDrawable shape = background(context, primary ? BLUE : LIGHT_BLUE, 14);
-        int ripple = primary ? Color.argb(55, 255, 255, 255) : Color.argb(35, 24, 74, 128);
+        int ripple = primary ? Color.argb(60, 255, 255, 255) : Color.argb(45, 120, 150, 255);
         button.setStateListAnimator(null);
-        button.setElevation(0);
+        button.setElevation(dp(context, 2));
         button.setBackgroundTintList(null);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple), shape,
-                background(context, Color.WHITE, 14)));
+                background(context, SURFACE, 14)));
         button.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return button;
