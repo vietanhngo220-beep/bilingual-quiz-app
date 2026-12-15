@@ -10,11 +10,13 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -28,7 +30,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class AdminActivity extends Activity {
     private static final String PREF_NAME = "admin_prefs";
@@ -41,7 +45,11 @@ public class AdminActivity extends Activity {
     private QuestionRepository repository;
     private LinearLayout listContainer;
     private EditText searchInput;
-    private int currentGradeFilter = 0; // 0 = All
+    private final int currentGradeFilter = 0; // 0 = All
+
+    // Expandable state tracking using Set<Integer>
+    private final Set<Integer> expandedGrades = new HashSet<>();
+    private String lastQuery = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,7 +94,27 @@ public class AdminActivity extends Activity {
 
     private void setupAdminUi() {
         boolean vi = LanguageSettings.isVietnamese(this);
-        LinearLayout screen = AppUi.screen(this, vi ? "Quản lý câu hỏi (Admin)" : "Question Management (Admin)", true);
+        setContentView(new View(this)); // reset view root
+        LinearLayout screenRoot = AppUi.screen(this, vi ? "Quản lý câu hỏi (Admin)" : "Question Management (Admin)", true);
+
+        // Header toolbar with VI / EN language toggle button
+        LinearLayout headerBar = new LinearLayout(this);
+        headerBar.setOrientation(LinearLayout.HORIZONTAL);
+        headerBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+
+        Button langToggle = AppUi.button(this, vi ? "EN" : "VI", false);
+        langToggle.setTextSize(14);
+        langToggle.setMinHeight(AppUi.dp(this, 40));
+        langToggle.setMinimumHeight(AppUi.dp(this, 40));
+        langToggle.setPadding(AppUi.dp(this, 12), AppUi.dp(this, 4), AppUi.dp(this, 12), AppUi.dp(this, 4));
+        langToggle.setOnClickListener(v -> {
+            boolean currentVi = LanguageSettings.isVietnamese(this);
+            LanguageSettings.setVietnamese(this, !currentVi);
+            // Re-setup UI with new language while preserving search query
+            setupAdminUi();
+        });
+        headerBar.addView(langToggle);
+        AppUi.add(screenRoot, headerBar, 0);
 
         // Placeholder navigation buttons for Members B & C
         LinearLayout navPlaceholders = new LinearLayout(this);
@@ -104,7 +132,7 @@ public class AdminActivity extends Activity {
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp2.leftMargin = AppUi.dp(this, 6);
         navPlaceholders.addView(statsDashBtn, lp2);
-        AppUi.add(screen, navPlaceholders, 0);
+        AppUi.add(screenRoot, navPlaceholders, 4);
 
         // Action Toolbar (Add, Import, Export)
         LinearLayout actionRow = new LinearLayout(this);
@@ -141,55 +169,42 @@ public class AdminActivity extends Activity {
         actionRow.addView(addBtn, ab1);
         actionRow.addView(importBtn, ab2);
         actionRow.addView(exportBtn, ab3);
-        AppUi.add(screen, actionRow, 16);
+        AppUi.add(screenRoot, actionRow, 16);
 
-        // Search & Filter
+        // Search bar
         searchInput = new EditText(this);
         searchInput.setHint(vi ? "Tìm kiếm theo ID hoặc từ khóa..." : "Search by ID or keyword...");
         searchInput.setPadding(AppUi.dp(this, 12), AppUi.dp(this, 12), AppUi.dp(this, 12), AppUi.dp(this, 12));
         searchInput.setBackground(AppUi.background(this, AppUi.SURFACE, 12));
+        if (!lastQuery.isEmpty()) {
+            searchInput.setText(lastQuery);
+            searchInput.setSelection(lastQuery.length());
+        }
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { refreshQuestionList(); }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                lastQuery = s.toString();
+                if (lastQuery.trim().isEmpty()) {
+                    // Only collapse when search text is explicitly cleared
+                    expandedGrades.clear();
+                } else {
+                    // Auto-expand grades containing search matches
+                    for (int g = 1; g <= 12; g++) {
+                        if (!repository.searchQuestions(lastQuery, g).isEmpty()) {
+                            expandedGrades.add(g);
+                        }
+                    }
+                }
+                refreshQuestionList();
+            }
             @Override public void afterTextChanged(Editable s) {}
         });
-        AppUi.add(screen, searchInput, 12);
+        AppUi.add(screenRoot, searchInput, 12);
 
-        // Grade filter buttons row (All, 1..12)
-        ScrollView gradeScroll = new ScrollView(this);
-        gradeScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout gradeFilterRow = new LinearLayout(this);
-        gradeFilterRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button allBtn = AppUi.button(this, vi ? "Tất cả" : "All", currentGradeFilter == 0);
-        allBtn.setMinHeight(AppUi.dp(this, 36));
-        allBtn.setMinimumHeight(AppUi.dp(this, 36));
-        allBtn.setOnClickListener(v -> {
-            currentGradeFilter = 0;
-            refreshQuestionList();
-        });
-        gradeFilterRow.addView(allBtn);
-
-        for (int i = 1; i <= 12; i++) {
-            final int gradeVal = i;
-            Button gBtn = AppUi.button(this, "L" + gradeVal, currentGradeFilter == gradeVal);
-            gBtn.setMinHeight(AppUi.dp(this, 36));
-            gBtn.setMinimumHeight(AppUi.dp(this, 36));
-            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            gp.leftMargin = AppUi.dp(this, 4);
-            gBtn.setLayoutParams(gp);
-            gBtn.setOnClickListener(v -> {
-                currentGradeFilter = gradeVal;
-                refreshQuestionList();
-            });
-            gradeFilterRow.addView(gBtn);
-        }
-        gradeScroll.addView(gradeFilterRow);
-        AppUi.add(screen, gradeScroll, 12);
-
-        // Question List Container
+        // Question List Container grouped by Grade 1 - 12
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
-        AppUi.add(screen, listContainer, 16);
+        AppUi.add(screenRoot, listContainer, 16);
 
         refreshQuestionList();
     }
@@ -199,73 +214,135 @@ public class AdminActivity extends Activity {
         listContainer.removeAllViews();
         boolean vi = LanguageSettings.isVietnamese(this);
         String query = searchInput != null ? searchInput.getText().toString() : "";
-        List<Question> questions = repository.searchQuestions(query, currentGradeFilter);
 
-        if (questions.isEmpty()) {
-            AppUi.add(listContainer, AppUi.text(this, vi ? "Không tìm thấy câu hỏi nào." : "No questions found.", 15, AppUi.MUTED, false), 12);
-            return;
-        }
+        int totalFound = 0;
+        for (int g = 1; g <= 12; g++) {
+            if (currentGradeFilter > 0 && currentGradeFilter != g) {
+                continue;
+            }
+            List<Question> gradeQuestions = repository.searchQuestions(query, g);
+            if (gradeQuestions.isEmpty() && !query.trim().isEmpty()) {
+                continue; // skip empty grades during search
+            }
+            totalFound += gradeQuestions.size();
 
-        for (Question q : questions) {
-            LinearLayout card = AppUi.card(this);
-            AppUi.add(card, AppUi.text(this, "ID: " + q.id + " | " + (vi ? "Lớp " : "Grade ") + q.grade + " | " + q.subject, 13, AppUi.BLUE, true), 0);
-            AppUi.add(card, AppUi.text(this, vi ? q.questionVi : q.questionEn, 16, AppUi.TEXT, true), 8);
+            // Grade Header Card (Expandable / Collapsible)
+            LinearLayout gradeHeader = AppUi.card(this);
+            gradeHeader.setBackground(AppUi.background(this, AppUi.LIGHT_BLUE, 14));
+            gradeHeader.setFocusable(true);
+            gradeHeader.setClickable(true);
 
-            String statusStr = q.isHidden ? (vi ? "Trạng thái: Đã ẩn" : "Status: Hidden") : (vi ? "Trạng thái: Đang hiện" : "Status: Visible");
-            int statusColor = q.isHidden ? Color.rgb(164, 78, 37) : AppUi.GREEN;
-            AppUi.add(card, AppUi.text(this, statusStr, 13, statusColor, false), 6);
+            LinearLayout headerRow = new LinearLayout(this);
+            headerRow.setOrientation(LinearLayout.HORIZONTAL);
+            headerRow.setGravity(Gravity.CENTER_VERTICAL);
+            headerRow.setFocusable(false);
+            headerRow.setClickable(false);
 
-            // Item actions row (Edit, Hide/Unhide, Delete)
-            LinearLayout actionsRow = new LinearLayout(this);
-            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+            String gradeTitleText = (vi ? "Lớp " : "Grade ") + g + " · " + gradeQuestions.size() + (vi ? " câu" : (gradeQuestions.size() == 1 ? " question" : " questions"));
+            TextView gradeTitle = AppUi.text(this, gradeTitleText, 16, AppUi.BLUE, true);
+            gradeTitle.setFocusable(false);
+            gradeTitle.setClickable(false);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            headerRow.addView(gradeTitle, tp);
 
-            Button editBtn = AppUi.button(this, vi ? "Sửa" : "Edit", false);
-            editBtn.setMinHeight(AppUi.dp(this, 40));
-            editBtn.setMinimumHeight(AppUi.dp(this, 40));
-            editBtn.setOnClickListener(v -> {
-                Intent intent = new Intent(this, QuestionFormActivity.class);
-                intent.putExtra("questionId", q.id);
-                startActivity(intent);
-            });
+            boolean isExp = expandedGrades.contains(g);
+            TextView arrow = AppUi.text(this, isExp ? "▲" : "▼", 14, AppUi.BLUE, true);
+            arrow.setFocusable(false);
+            arrow.setClickable(false);
+            headerRow.addView(arrow);
 
-            Button hideBtn = AppUi.button(this, q.isHidden ? (vi ? "Hiện" : "Unhide") : (vi ? "Ẩn" : "Hide"), false);
-            hideBtn.setMinHeight(AppUi.dp(this, 40));
-            hideBtn.setMinimumHeight(AppUi.dp(this, 40));
-            hideBtn.setOnClickListener(v -> {
-                repository.setQuestionHidden(q.id, !q.isHidden);
+            gradeHeader.addView(headerRow);
+            final int gradeIdx = g;
+            gradeHeader.setOnClickListener(v -> {
+                if (expandedGrades.contains(gradeIdx)) {
+                    expandedGrades.remove(gradeIdx);
+                } else {
+                    expandedGrades.add(gradeIdx);
+                }
                 refreshQuestionList();
             });
 
-            Button deleteBtn = AppUi.button(this, vi ? "Xóa" : "Delete", false);
-            deleteBtn.setMinHeight(AppUi.dp(this, 40));
-            deleteBtn.setMinimumHeight(AppUi.dp(this, 40));
-            deleteBtn.setOnClickListener(v -> {
-                new AlertDialog.Builder(this)
-                        .setTitle(vi ? "Xác nhận xóa" : "Confirm Delete")
-                        .setMessage(vi ? "Bạn có chắc muốn xóa câu hỏi ID " + q.id + "?" : "Are you sure to delete question ID " + q.id + "?")
-                        .setPositiveButton(vi ? "Xóa" : "Delete", (dialog, which) -> {
-                            repository.deleteQuestion(q.id);
-                            refreshQuestionList();
-                            Toast.makeText(this, vi ? "Đã xóa" : "Deleted", Toast.LENGTH_SHORT).show();
-                        })
-                        .setNegativeButton(vi ? "Hủy" : "Cancel", null)
-                        .show();
-            });
+            AppUi.add(listContainer, gradeHeader, 8);
 
-            LinearLayout.LayoutParams ap1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            ap1.rightMargin = AppUi.dp(this, 4);
-            LinearLayout.LayoutParams ap2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            ap2.rightMargin = AppUi.dp(this, 4);
-            ap2.leftMargin = AppUi.dp(this, 4);
-            LinearLayout.LayoutParams ap3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            ap3.leftMargin = AppUi.dp(this, 4);
+            // If expanded, render question items inside direct LinearLayout container
+            if (isExp) {
+                LinearLayout gradeQuestionsContainer = new LinearLayout(this);
+                gradeQuestionsContainer.setOrientation(LinearLayout.VERTICAL);
 
-            actionsRow.addView(editBtn, ap1);
-            actionsRow.addView(hideBtn, ap2);
-            actionsRow.addView(deleteBtn, ap3);
+                if (gradeQuestions.isEmpty()) {
+                    LinearLayout emptyCard = AppUi.card(this);
+                    AppUi.add(emptyCard, AppUi.text(this, vi ? "Chưa có câu hỏi nào trong lớp này." : "No questions in this grade.", 14, AppUi.MUTED, false), 0);
+                    gradeQuestionsContainer.addView(emptyCard);
+                } else {
+                    for (Question q : gradeQuestions) {
+                        LinearLayout qCard = AppUi.card(this);
+                        LinearLayout qHeaderRow = new LinearLayout(this);
+                        qHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
+                        qHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
 
-            AppUi.add(card, actionsRow, 12);
-            AppUi.add(listContainer, card, 10);
+                        TextView qInfo = AppUi.text(this, "ID: " + q.id + " | " + q.subject, 13, AppUi.BLUE, true);
+                        LinearLayout.LayoutParams qip = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                        qHeaderRow.addView(qInfo, qip);
+
+                        // Popup Menu button '⋮'
+                        TextView menuBtn = AppUi.text(this, "  ⋮  ", 18, AppUi.TEXT, true);
+                        menuBtn.setPadding(AppUi.dp(this, 8), AppUi.dp(this, 4), AppUi.dp(this, 8), AppUi.dp(this, 4));
+                        menuBtn.setOnClickListener(anchor -> {
+                            PopupMenu popup = new PopupMenu(this, anchor);
+                            popup.getMenu().add(0, 1, 0, vi ? "Sửa" : "Edit");
+                            popup.getMenu().add(0, 2, 1, q.isHidden ? (vi ? "Hiện" : "Unhide") : (vi ? "Ẩn" : "Hide"));
+                            popup.getMenu().add(0, 3, 2, vi ? "Xóa" : "Delete");
+                            popup.setOnMenuItemClickListener(item -> {
+                                int id = item.getItemId();
+                                if (id == 1) {
+                                    Intent intent = new Intent(this, QuestionFormActivity.class);
+                                    intent.putExtra("questionId", q.id);
+                                    startActivity(intent);
+                                    return true;
+                                } else if (id == 2) {
+                                    repository.setQuestionHidden(q.id, !q.isHidden);
+                                    refreshQuestionList();
+                                    return true;
+                                } else if (id == 3) {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle(vi ? "Xác nhận xóa" : "Confirm Delete")
+                                            .setMessage(vi ? "Bạn có chắc muốn xóa câu hỏi ID " + q.id + "?" : "Are you sure to delete question ID " + q.id + "?")
+                                            .setPositiveButton(vi ? "Xóa" : "Delete", (dlg, w) -> {
+                                                repository.deleteQuestion(q.id);
+                                                refreshQuestionList();
+                                                Toast.makeText(this, vi ? "Đã xóa" : "Deleted", Toast.LENGTH_SHORT).show();
+                                            })
+                                            .setNegativeButton(vi ? "Hủy" : "Cancel", null)
+                                            .show();
+                                    return true;
+                                }
+                                return false;
+                            });
+                            popup.show();
+                        });
+                        qHeaderRow.addView(menuBtn);
+
+                        AppUi.add(qCard, qHeaderRow, 0);
+                        AppUi.add(qCard, AppUi.text(this, vi ? q.questionVi : q.questionEn, 15, AppUi.TEXT, true), 8);
+
+                        String statusStr = q.isHidden ? (vi ? "Trạng thái: Đã ẩn" : "Status: Hidden") : (vi ? "Trạng thái: Đang hiện" : "Status: Visible");
+                        int statusColor = q.isHidden ? Color.rgb(164, 78, 37) : AppUi.GREEN;
+                        AppUi.add(qCard, AppUi.text(this, statusStr, 12, statusColor, false), 6);
+
+                        LinearLayout.LayoutParams qParams = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        qParams.topMargin = AppUi.dp(this, 6);
+                        gradeQuestionsContainer.addView(qCard, qParams);
+                    }
+                }
+                AppUi.add(listContainer, gradeQuestionsContainer, 4);
+            }
+        }
+
+        if (totalFound == 0) {
+            LinearLayout noRes = AppUi.card(this);
+            AppUi.add(noRes, AppUi.text(this, vi ? "Không tìm thấy câu hỏi nào phù hợp." : "No matching questions found.", 15, AppUi.MUTED, false), 0);
+            AppUi.add(listContainer, noRes, 12);
         }
     }
 

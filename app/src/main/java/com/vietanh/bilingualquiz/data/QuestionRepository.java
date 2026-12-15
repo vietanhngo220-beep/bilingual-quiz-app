@@ -41,13 +41,6 @@ public class QuestionRepository {
             is.close();
 
             String jsonStr = sb.toString();
-            Set<Integer> existingIds = getAllQuestionIds();
-            JsonQuestionValidator.ValidationResult result = JsonQuestionValidator.validate(jsonStr, existingIds);
-            if (!result.isValid) {
-                // If validation against existing DB fails due to duplicate IDs, we still want to import new ones or ignore conflicts
-                // Let's validate without existingIds or use CONFLICT_IGNORE.
-            }
-
             JSONObject jsonObject = new JSONObject(jsonStr);
             JSONArray jsonArray = jsonObject.getJSONArray("questions");
 
@@ -56,24 +49,10 @@ public class QuestionRepository {
             try {
                 for (int i = 0; i < jsonArray.length(); i++) {
                     JSONObject obj = jsonArray.getJSONObject(i);
-                    ContentValues values = new ContentValues();
-                    values.put("id", obj.optInt("id"));
-                    values.put("grade", obj.optInt("grade"));
-                    values.put("subject", obj.optString("subject", "General"));
-                    values.put("question_vi", obj.has("questionVi") ? obj.optString("questionVi") : obj.optString("question_vi"));
-                    values.put("question_en", obj.has("questionEn") ? obj.optString("questionEn") : obj.optString("question_en"));
-
-                    JSONArray optArray = obj.optJSONArray("options");
-                    if (optArray != null) {
-                        for (int j = 0; j < Math.min(optArray.length(), Question.OPTION_COUNT); j++) {
-                            values.put("option_" + j, optArray.optString(j, ""));
-                        }
+                    ContentValues values = parseQuestionObjectToValues(obj);
+                    if (values != null) {
+                        db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
                     }
-                    values.put("correct_index", obj.has("correctIndex") ? obj.optInt("correctIndex") : obj.optInt("correct_index"));
-                    values.put("explanation", obj.has("explanation") ? obj.optString("explanation") : obj.optString("explanation_vi"));
-                    values.put("is_hidden", obj.optInt("is_hidden", 0));
-
-                    db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
                 }
                 db.setTransactionSuccessful();
             } finally {
@@ -215,24 +194,10 @@ public class QuestionRepository {
             try {
                 for (int i = 0; i < jsonArray.length(); i++) {
                     JSONObject obj = jsonArray.getJSONObject(i);
-                    ContentValues values = new ContentValues();
-                    values.put("id", obj.optInt("id"));
-                    values.put("grade", obj.optInt("grade"));
-                    values.put("subject", obj.optString("subject", "General"));
-                    values.put("question_vi", obj.has("questionVi") ? obj.optString("questionVi") : obj.optString("question_vi"));
-                    values.put("question_en", obj.has("questionEn") ? obj.optString("questionEn") : obj.optString("question_en"));
-
-                    JSONArray optArray = obj.optJSONArray("options");
-                    if (optArray != null) {
-                        for (int j = 0; j < Math.min(optArray.length(), Question.OPTION_COUNT); j++) {
-                            values.put("option_" + j, optArray.optString(j, ""));
-                        }
+                    ContentValues values = parseQuestionObjectToValues(obj);
+                    if (values != null) {
+                        db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_REPLACE);
                     }
-                    values.put("correct_index", obj.has("correctIndex") ? obj.optInt("correctIndex") : obj.optInt("correct_index"));
-                    values.put("explanation", obj.has("explanation") ? obj.optString("explanation") : obj.optString("explanation_vi"));
-                    values.put("is_hidden", obj.optInt("is_hidden", 0));
-
-                    db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_REPLACE);
                 }
                 db.setTransactionSuccessful();
             } finally {
@@ -277,6 +242,67 @@ public class QuestionRepository {
         } catch (Exception e) {
             Log.e(TAG, "Error exporting questions to JSON", e);
             return "{\"version\":1,\"questions\":[]}";
+        }
+    }
+
+    private ContentValues parseQuestionObjectToValues(JSONObject obj) {
+        try {
+            int id = obj.optInt("id", -1);
+            int grade = obj.optInt("grade", 8);
+            String subject = obj.optString("subject", "General");
+
+            String qVi = JsonQuestionValidator.getField(obj, "questionVi", "question_vi", "question");
+            String qEn = JsonQuestionValidator.getField(obj, "questionEn", "question_en");
+            if (qEn.isEmpty()) qEn = qVi;
+
+            String[] options = new String[Question.OPTION_COUNT];
+            JSONArray optArr = JsonQuestionValidator.getJsonArray(obj, "options");
+            JSONArray optViArr = JsonQuestionValidator.getJsonArray(obj, "optionsVi", "options_vi");
+            JSONArray optEnArr = JsonQuestionValidator.getJsonArray(obj, "optionsEn", "options_en");
+
+            if (optArr != null) {
+                for (int j = 0; j < Math.min(optArr.length(), Question.OPTION_COUNT); j++) {
+                    options[j] = optArr.optString(j, "");
+                }
+            } else if (optViArr != null && optEnArr != null) {
+                for (int j = 0; j < Math.min(Math.min(optViArr.length(), optEnArr.length()), Question.OPTION_COUNT); j++) {
+                    options[j] = optViArr.optString(j, "") + " / " + optEnArr.optString(j, "");
+                }
+            }
+
+            int correctIndex = obj.has("correctIndex") ? obj.optInt("correctIndex", 0) : obj.optInt("correct_index", 0);
+
+            String expVi = JsonQuestionValidator.getField(obj, "explanationVi", "explanation_vi");
+            String expEn = JsonQuestionValidator.getField(obj, "explanationEn", "explanation_en");
+            String expSingle = JsonQuestionValidator.getField(obj, "explanation");
+
+            String explanation;
+            if (!expSingle.isEmpty()) {
+                explanation = expSingle;
+            } else if (!expVi.isEmpty() && !expEn.isEmpty()) {
+                explanation = expVi + " / " + expEn;
+            } else {
+                explanation = !expVi.isEmpty() ? expVi : (!expEn.isEmpty() ? expEn : "Giải thích / Explanation");
+            }
+
+            int isHidden = obj.optInt("is_hidden", obj.optBoolean("isHidden", false) ? 1 : 0);
+
+            ContentValues values = new ContentValues();
+            values.put("id", id);
+            values.put("grade", grade);
+            values.put("subject", subject);
+            values.put("question_vi", qVi);
+            values.put("question_en", qEn);
+            for (int j = 0; j < Question.OPTION_COUNT; j++) {
+                values.put("option_" + j, options[j] != null ? options[j] : "");
+            }
+            values.put("correct_index", correctIndex);
+            values.put("explanation", explanation);
+            values.put("is_hidden", isHidden);
+            return values;
+        } catch (Exception e) {
+            Log.e(TAG, "Error parsing question object", e);
+            return null;
         }
     }
 

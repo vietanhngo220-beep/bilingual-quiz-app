@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Strict JSON question validator for manual forms and file imports. */
+/** Strict JSON question validator supporting multiple fallback key naming conventions. */
 public class JsonQuestionValidator {
 
     public static class ValidationResult {
@@ -75,51 +75,62 @@ public class JsonQuestionValidator {
                     errors.add("Question (id=" + id + ") is missing or has empty 'subject'.");
                 }
 
-                // Check questionVi and questionEn (support both camelCase and snake_case)
-                String qVi = obj.has("questionVi") ? obj.optString("questionVi") : obj.optString("question_vi");
-                if (qVi.trim().isEmpty()) {
-                    errors.add("Question (id=" + id + ") is missing or has empty Vietnamese question ('questionVi' / 'question_vi').");
+                // Check question Vi and En with fallbacks
+                String qVi = getField(obj, "questionVi", "question_vi", "question");
+                if (qVi.isEmpty()) {
+                    errors.add("Question (id=" + id + ") is missing Vietnamese question text.");
                 }
 
-                String qEn = obj.has("questionEn") ? obj.optString("questionEn") : obj.optString("question_en");
-                if (qEn.trim().isEmpty()) {
-                    errors.add("Question (id=" + id + ") is missing or has empty English question ('questionEn' / 'question_en').");
+                String qEn = getField(obj, "questionEn", "question_en");
+                if (qEn.isEmpty()) {
+                    errors.add("Question (id=" + id + ") is missing English question text.");
                 }
 
-                // Check options
-                String optionsKey = obj.has("options") ? "options" : (obj.has("optionsVi") ? "optionsVi" : "options_vi");
-                if (!obj.has(optionsKey) && !obj.has("options_en")) {
+                // Check options (either single 'options' array of "VI / EN" or separate vi/en arrays)
+                if (!obj.has("options") && !obj.has("optionsVi") && !obj.has("options_vi") && !obj.has("optionsEn") && !obj.has("options_en")) {
                     errors.add("Question (id=" + id + ") is missing required field 'options'.");
                 } else {
-                    JSONArray options = obj.optJSONArray(optionsKey);
-                    if (options == null || options.length() != Question.OPTION_COUNT) {
-                        errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options.");
-                    } else {
-                        for (int j = 0; j < options.length(); j++) {
-                            String opt = options.optString(j, "");
-                            if (opt.trim().isEmpty()) {
-                                errors.add("Question (id=" + id + ") has empty option at index " + j + ".");
-                            } else if (!opt.contains("/")) {
-                                errors.add("Question (id=" + id + ") option " + j + " ('" + opt + "') does not match bilingual format 'VI / EN' (missing '/').");
+                    JSONArray optArr = obj.optJSONArray("options");
+                    JSONArray optViArr = getJsonArray(obj, "optionsVi", "options_vi");
+                    JSONArray optEnArr = getJsonArray(obj, "optionsEn", "options_en");
+
+                    if (optArr != null) {
+                        if (optArr.length() != Question.OPTION_COUNT) {
+                            errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options.");
+                        } else {
+                            for (int j = 0; j < optArr.length(); j++) {
+                                String opt = optArr.optString(j, "").trim();
+                                if (opt.isEmpty()) {
+                                    errors.add("Question (id=" + id + ") has empty option at index " + j + ".");
+                                } else if (!opt.contains("/")) {
+                                    errors.add("Question (id=" + id + ") option " + j + " ('" + opt + "') does not match bilingual format 'VI / EN' (missing '/').");
+                                }
                             }
                         }
+                    } else if (optViArr != null && optEnArr != null) {
+                        if (optViArr.length() != Question.OPTION_COUNT || optEnArr.length() != Question.OPTION_COUNT) {
+                            errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options for both VI and EN.");
+                        }
+                    } else {
+                        errors.add("Question (id=" + id + ") has invalid options format.");
                     }
                 }
 
-                // Check correctIndex (support correctIndex or correct_index)
-                String correctKey = obj.has("correctIndex") ? "correctIndex" : "correct_index";
-                if (!obj.has(correctKey)) {
+                // Check correctIndex
+                if (!obj.has("correctIndex") && !obj.has("correct_index")) {
                     errors.add("Question (id=" + id + ") is missing required field 'correctIndex'.");
                 } else {
-                    int correctIndex = obj.optInt(correctKey, -1);
+                    int correctIndex = obj.has("correctIndex") ? obj.optInt("correctIndex", -1) : obj.optInt("correct_index", -1);
                     if (correctIndex < 0 || correctIndex >= Question.OPTION_COUNT) {
                         errors.add("Question (id=" + id + ") has invalid 'correctIndex': " + correctIndex + " (must be 0.." + (Question.OPTION_COUNT - 1) + ").");
                     }
                 }
 
-                // Check explanation
-                String expKey = obj.has("explanation") ? "explanation" : (obj.has("explanationVi") ? "explanationVi" : "explanation_vi");
-                if (!obj.has(expKey) || obj.optString(expKey).trim().isEmpty()) {
+                // Check explanation (explanation, explanationVi + explanationEn, etc.)
+                String expVi = getField(obj, "explanationVi", "explanation_vi");
+                String expEn = getField(obj, "explanationEn", "explanation_en");
+                String expSingle = getField(obj, "explanation");
+                if (expSingle.isEmpty() && (expVi.isEmpty() || expEn.isEmpty())) {
                     errors.add("Question (id=" + id + ") is missing or has empty 'explanation'.");
                 }
             }
@@ -128,5 +139,25 @@ public class JsonQuestionValidator {
         }
 
         return new ValidationResult(errors.isEmpty(), errors);
+    }
+
+    public static String getField(JSONObject obj, String... keys) {
+        for (String k : keys) {
+            if (obj.has(k)) {
+                String val = obj.optString(k, "").trim();
+                if (!val.isEmpty()) return val;
+            }
+        }
+        return "";
+    }
+
+    public static JSONArray getJsonArray(JSONObject obj, String... keys) {
+        for (String k : keys) {
+            if (obj.has(k)) {
+                JSONArray arr = obj.optJSONArray(k);
+                if (arr != null) return arr;
+            }
+        }
+        return null;
     }
 }
