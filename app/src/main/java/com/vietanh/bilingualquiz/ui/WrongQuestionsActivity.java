@@ -65,6 +65,11 @@ public class WrongQuestionsActivity extends Activity {
             @Override
             public void onNothingSelected(AdapterView<?> parent) { }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         showWrongQuestions();
     }
 
@@ -101,6 +106,19 @@ public class WrongQuestionsActivity extends Activity {
                                 + "\n\n" + (vi ? "Giải thích: " : "Explanation: ") + explanation)
                         .setPositiveButton(vi ? "Đóng" : "Close", null).show());
                 AppUi.add(card, details, 16);
+                Button retry = AppUi.button(this,
+                        vi ? "Làm lại câu này" : "Retry this question", true);
+                int questionId = cursor.getInt(0);
+                int questionGrade = cursor.getInt(1);
+                String questionVi = cursor.getString(2);
+                String questionEn = cursor.getString(3);
+                retry.setOnClickListener(view -> startActivity(new android.content.Intent(this,
+                        RetryWrongQuestionActivity.class)
+                        .putExtra("questionId", questionId)
+                        .putExtra("grade", questionGrade)
+                        .putExtra("questionVi", questionVi)
+                        .putExtra("questionEn", questionEn)));
+                AppUi.add(card, retry, 10);
                 AppUi.add(questionList, card, 12);
                 number++;
             }

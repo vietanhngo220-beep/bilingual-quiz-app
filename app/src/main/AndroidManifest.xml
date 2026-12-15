@@ -3,6 +3,7 @@
         <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
         <activity android:name=".ui.QuizActivity" /><activity android:name=".ui.GradeSelectionActivity" /><activity android:name=".ui.StatisticsActivity" />
         <activity android:name=".ui.WrongQuestionsActivity" />
+        <activity android:name=".ui.RetryWrongQuestionActivity" />
         <activity android:name=".ui.HistoryActivity" />
         <activity android:name=".ui.AdminDashboardActivity" android:exported="false" />
     </application>

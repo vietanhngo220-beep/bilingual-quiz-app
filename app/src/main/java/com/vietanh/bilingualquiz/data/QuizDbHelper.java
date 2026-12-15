@@ -225,4 +225,11 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 grade == 0 ? null : new String[]{String.valueOf(grade)},
                 null, null, "created_at DESC, id DESC");
     }
+
+    /** Removes a wrong-question entry after the learner answers it correctly. */
+    public int deleteWrongQuestion(int questionId, int grade) {
+        return getWritableDatabase().delete("wrong_questions",
+                "question_id = ? AND grade = ?",
+                new String[]{String.valueOf(questionId), String.valueOf(grade)});
+    }
 }
