@@ -11,6 +11,16 @@ public final class StatisticsRepository {
         this.context = context.getApplicationContext();
     }
 
+    public long[] attemptsByGrade() {
+        long[] counts = new long[12];
+        try (QuizDbHelper helper = new QuizDbHelper(context);
+             Cursor rows = helper.getReadableDatabase().rawQuery(
+                     "SELECT grade, COUNT(*) FROM attempts WHERE grade BETWEEN 1 AND 12 GROUP BY grade", null)) {
+            while (rows.moveToNext()) counts[rows.getInt(0) - 1] = rows.getLong(1);
+        }
+        return counts;
+    }
+
     public Summary getAdminSummary(int grade) {
         if (grade < 0 || grade > 12) throw new IllegalArgumentException("Invalid grade");
         String filter = grade == 0 ? "" : " WHERE grade = ?";

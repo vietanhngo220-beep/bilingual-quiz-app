@@ -1,6 +1,7 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.database.sqlite.SQLiteException;
@@ -37,7 +38,7 @@ public class AdminDashboardActivity extends Activity {
 
     private boolean vi;
     private SharedPreferences settings;
-    private TextView metrics;
+    private LinearLayout metrics;
     private int grade;
 
     @Override
@@ -50,20 +51,27 @@ public class AdminDashboardActivity extends Activity {
 
     private void showPinForm() {
         boolean setup = !settings.contains(PIN_HASH);
-        LinearLayout screen = AppUi.screen(this, label("Quản trị", "Admin"), true);
-        LinearLayout card = AppUi.card(this);
-        AppUi.add(screen, card, 16);
-        AppUi.add(card, AppUi.text(this, setup
-                ? label("Tạo PIN quản trị cho thiết bị này", "Set an admin PIN for this device")
-                : label("Nhập PIN quản trị", "Enter the admin PIN"), 18, AppUi.TEXT, true), 0);
+        AppUi.screen(this, "Admin", true);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = AppUi.dp(this, 20);
+        card.setPadding(pad, pad, pad, pad);
+        TextView note = new TextView(this);
+        note.setText(setup ? label("Tạo PIN quản trị cho thiết bị này", "Set an admin PIN for this device")
+                : label("Nhập PIN quản trị", "Enter the admin PIN"));
+        card.addView(note);
         EditText pin = pinInput(label("PIN (6–12 chữ số)", "PIN (6–12 digits)"));
         AppUi.add(card, pin, 12);
         EditText confirmation = pinInput(label("Nhập lại PIN", "Confirm PIN"));
         if (setup) AppUi.add(card, confirmation, 8);
-        Button submit = AppUi.button(this, setup ? label("Tạo PIN", "Set PIN")
-                : label("Mở quản trị", "Unlock admin"), true);
-        AppUi.add(card, submit, 16);
-        submit.setOnClickListener(view -> {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(label("Xác thực Admin", "Admin Authentication"))
+                .setView(card)
+                .setNegativeButton(label("Hủy", "Cancel"), (d, which) -> finish())
+                .setOnCancelListener(d -> finish())
+                .setPositiveButton(setup ? label("Tạo PIN", "Set PIN") : label("Đăng nhập", "Login"), null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String value = pin.getText().toString();
             if (!value.matches("[0-9]{6,12}")) {
                 pin.setError(label("Nhập từ 6 đến 12 chữ số.", "Enter 6 to 12 digits."));
@@ -78,6 +86,7 @@ public class AdminDashboardActivity extends Activity {
                     android.view.inputmethod.InputMethodManager keyboard =
                             getSystemService(android.view.inputmethod.InputMethodManager.class);
                     if (keyboard != null) keyboard.hideSoftInputFromWindow(pin.getWindowToken(), 0);
+                    dialog.dismiss();
                     showDashboard();
                 } else {
                     pin.setError(setup ? label("Không lưu được PIN.", "Could not save the PIN.")
@@ -93,8 +102,6 @@ public class AdminDashboardActivity extends Activity {
     private EditText pinInput(String hint) {
         EditText field = new EditText(this);
         field.setHint(hint);
-        field.setTextColor(AppUi.TEXT);
-        field.setHintTextColor(AppUi.MUTED);
         field.setSingleLine(true);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12)});
@@ -126,7 +133,22 @@ public class AdminDashboardActivity extends Activity {
     }
 
     private void showDashboard() {
-        LinearLayout screen = AppUi.screen(this, label("Tổng quan quản trị", "Admin overview"), true);
+        LinearLayout screen = AppUi.screen(this, label("Dashboard thống kê", "Stats Dashboard"), true);
+        LinearLayout modules = new LinearLayout(this);
+        modules.setOrientation(LinearLayout.HORIZONTAL);
+        for (String name : new String[]{label("Quản lý câu hỏi", "Questions"),
+                label("Cấu hình thi thử", "Mock Exam Config")}) {
+            Button module = AppUi.button(this, name, false);
+            module.setTextSize(13);
+            module.setEnabled(false);
+            module.setAlpha(0.6f);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            params.setMargins(AppUi.dp(this, 4), 0, AppUi.dp(this, 4), 0);
+            modules.addView(module, params);
+        }
+        AppUi.add(screen, modules, 0);
+        AppUi.add(screen, AppUi.text(this, label("Hai mục trên chưa được tích hợp.",
+                "These two modules are not yet integrated."), 13, AppUi.MUTED, false), 8);
         LinearLayout card = AppUi.card(this);
         AppUi.add(screen, card, 16);
         String[] grades = new String[13];
@@ -156,12 +178,13 @@ public class AdminDashboardActivity extends Activity {
         filter.setPopupBackgroundDrawable(AppUi.background(this, AppUi.SURFACE, 12));
         filter.setBackgroundTintList(ColorStateList.valueOf(AppUi.MUTED));
         AppUi.add(card, filter, 0);
-        metrics = AppUi.text(this, "", 17, AppUi.TEXT, false);
-        metrics.setLineSpacing(AppUi.dp(this, 8), 1);
-        AppUi.add(card, metrics, 16);
+        metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        AppUi.add(screen, metrics, 0);
         filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (grade == position) return;
                 grade = position;
                 refresh();
             }
@@ -177,32 +200,87 @@ public class AdminDashboardActivity extends Activity {
     }
 
     private void refresh() {
+        metrics.removeAllViews();
         try {
-            StatisticsRepository.Summary summary = new StatisticsRepository(this).getAdminSummary(grade);
-            String text = line("Lượt luyện tập", "Practice attempts", summary.practice)
-                    + "\n" + line("Lượt thi thử", "Mock exam attempts", summary.exams)
-                    + "\n" + line("Lượt cũ chưa phân loại", "Unclassified legacy attempts", summary.legacy)
-                    + "\n" + line("Điểm trung bình /10", "Average score /10", number(summary.average))
-                    + "\n" + line("Tỷ lệ đúng trên tổng số câu giao", "Accuracy across assigned questions",
-                            number(summary.accuracy) + "%")
-                    + "\n" + line("Câu sai còn cần ôn", "Wrong questions to revisit", summary.pendingWrong);
-            if (summary.practice + summary.exams + summary.legacy == 0) {
-                text += "\n\n" + label("Chưa có lượt làm bài cho bộ lọc này.",
-                        "No attempts match this filter.");
-            }
-            metrics.setText(text);
+            StatisticsRepository repo = new StatisticsRepository(this);
+            StatisticsRepository.Summary s = repo.getAdminSummary(grade);
+            long[] counts = repo.attemptsByGrade();
+            boolean empty = s.practice + s.exams + s.legacy == 0;
+            if (empty) AppUi.add(metrics, AppUi.text(this, label("Chưa có lượt làm bài cho bộ lọc này.",
+                    "No attempts for this selection."), 14, AppUi.MUTED, false), 12);
+            LinearLayout attempts = row();
+            tile(attempts, "✎", label("Lượt luyện tập", "Practice attempts"), "" + s.practice, 0xFF8AB4FF);
+            tile(attempts, "◷", label("Lượt thi thử", "Mock exams"), "" + s.exams, 0xFFC5A1FF);
+            LinearLayout scores = row();
+            tile(scores, "★", label("Điểm trung bình", "Average score"),
+                    empty ? "—" : number(s.average) + "/10", 0xFFFFCD70);
+            tile(scores, "✓", label("Tỷ lệ đúng", "Accuracy"),
+                    empty ? "—" : number(s.accuracy) + "%", AppUi.GREEN);
+            LinearLayout other = row();
+            tile(other, "↻", label("Câu sai cần ôn", "To revisit"), "" + s.pendingWrong, 0xFFFF998A);
+            tile(other, "◴", label("Lượt cũ chưa phân loại", "Unclassified attempts"), "" + s.legacy, 0xFF77DAEB);
+            chart(counts);
         } catch (SQLiteException error) {
             Log.e("AdminDashboard", "Cannot load statistics", error);
-            metrics.setText(label("Không đọc được dữ liệu thống kê.", "Could not load statistics."));
+            AppUi.add(metrics, AppUi.text(this, label("Không đọc được dữ liệu thống kê.",
+                    "Could not load statistics."), 15, AppUi.TEXT, false), 12);
+        }
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this);
+        AppUi.add(metrics, row, 10);
+        return row;
+    }
+
+    private void tile(LinearLayout row, String icon, String title, String value, int color) {
+        LinearLayout card = AppUi.card(this);
+        int pad = AppUi.dp(this, 12);
+        card.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        if (row.getChildCount() > 0) params.leftMargin = AppUi.dp(this, 10);
+        row.addView(card, params);
+        AppUi.add(card, AppUi.text(this, icon + "  " + title, 13, color, true), 0);
+        AppUi.add(card, AppUi.text(this, value, 23, AppUi.TEXT, true), 5);
+    }
+
+    private void chart(long[] counts) {
+        LinearLayout panel = AppUi.card(this);
+        AppUi.add(metrics, panel, 14);
+        AppUi.add(panel, AppUi.text(this, label("Lượt làm bài theo lớp", "Attempts by grade"),
+                17, AppUi.TEXT, true), 0);
+        AppUi.add(panel, AppUi.text(this, grade == 0 ? label("Tất cả lớp", "All grades")
+                : label("Đang chọn lớp ", "Selected grade ") + grade + " · " + counts[grade - 1]
+                + label(" lượt", " attempts"), 13, AppUi.MUTED, false), 4);
+        long peak = 1;
+        for (long count : counts) peak = Math.max(peak, count);
+        LinearLayout bars = new LinearLayout(this);
+        AppUi.add(panel, bars, 12);
+        for (int i = 0; i < counts.length; i++) {
+            int index = i + 1;
+            int accent = grade == index ? AppUi.GREEN : AppUi.BLUE;
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+            column.setContentDescription(label("Lớp ", "Grade ") + index + ": " + counts[i]);
+            bars.addView(column, new LinearLayout.LayoutParams(0, AppUi.dp(this, 136), 1));
+            TextView count = AppUi.text(this, "" + counts[i], 11, AppUi.TEXT, true);
+            count.setGravity(android.view.Gravity.CENTER);
+            count.setSingleLine();
+            count.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            AppUi.add(column, count, 0);
+            View bar = new View(this);
+            bar.setBackground(AppUi.background(this, counts[i] == 0 ? AppUi.BORDER : accent, 5));
+            int height = counts[i] == 0 ? 2 : Math.max(5, Math.round(86f * counts[i] / peak));
+            column.addView(bar, new LinearLayout.LayoutParams(AppUi.dp(this, 12), AppUi.dp(this, height)));
+            TextView tick = AppUi.text(this, "" + index, 11, grade == index ? accent : AppUi.MUTED, true);
+            tick.setGravity(android.view.Gravity.CENTER);
+            AppUi.add(column, tick, 5);
         }
     }
 
     private String number(double value) {
         return String.format(vi ? Locale.forLanguageTag("vi-VN") : Locale.US, "%.1f", value);
-    }
-
-    private String line(String vietnamese, String english, Object value) {
-        return label(vietnamese, english) + ": " + value;
     }
 
     private String label(String vietnamese, String english) {

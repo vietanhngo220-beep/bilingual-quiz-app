@@ -104,16 +104,13 @@ public class MainActivity extends Activity {
                 vietnamese ? "Luyện thi trắc nghiệm THPT Quốc gia" : "Upper Secondary National Exam Prep",
                 vietnamese ? "Lớp 10–12 · 25 câu hỏi · Nội dung minh họa" : "Grades 10–12 · 25 questions · Sample content",
                 new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)}, 10, 12);
-        Button admin = AppUi.button(this, vietnamese ? "Quản trị" : "Admin", false);
-        admin.setOnClickListener(view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
-        AppUi.add(screen, admin, 18);
         // Keep the feature shortcuts low on the page, leaving the central area open for future content.
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         addFeatureTile(bottomBar, vietnamese ? "Cấp học" : "Levels", vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
         addFeatureTile(bottomBar, vietnamese ? "Thi thử" : "Mock test", vietnamese ? "Luyện tập" : "Practice", Color.rgb(255, 177, 92), view -> showLevelDialog());
         addFeatureTile(bottomBar, vietnamese ? "Thống kê" : "Analytics", vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
-        addFeatureTile(bottomBar, vietnamese ? "Lịch sử" : "History", vietnamese ? "Làm bài" : "Attempts", Color.rgb(180, 140, 255), view -> startActivity(new Intent(this, com.vietanh.bilingualquiz.ui.HistoryActivity.class)));
+        addFeatureTile(bottomBar, "Admin", vietnamese ? "Quản trị" : "Administration", Color.rgb(180, 140, 255), view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
         bottomBar.setPadding(AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 6));
         GradientDrawable barBackground = AppUi.background(this, AppUi.SURFACE, 20);
         barBackground.setStroke(AppUi.dp(this, 1), AppUi.BORDER);
@@ -210,7 +207,7 @@ public class MainActivity extends Activity {
         if (title.equals("Cấp học") || title.equals("Levels")) return "📚";
         if (title.equals("Thi thử") || title.equals("Mock test")) return "📝";
         if (title.equals("Thống kê") || title.equals("Analytics")) return "📊";
-        return "🕘";
+        return "🛡️";
     }
 
     private void showLevelDialog() {
