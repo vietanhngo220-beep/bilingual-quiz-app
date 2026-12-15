@@ -8,3 +8,36 @@ local.properties
 Thumbs.db
 
 docs/
+
+# Local environment and private documents
+.env
+.env.*
+!.env.example
+private/
+secrets/
+credentials.json
+service-account*.json
+*-firebase-adminsdk-*.json
+
+# Local Gradle data and Android signing credentials
+.gradle-local/
+keystore.properties
+signing.properties
+key.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Device data and build artifacts
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.apk
+*.aab
+*.hprof
