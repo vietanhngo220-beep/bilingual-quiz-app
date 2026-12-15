@@ -16,7 +16,7 @@ import android.widget.Toast;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
-import com.vietanh.bilingualquiz.data.QuizDbHelper;
+import com.vietanh.bilingualquiz.data.WrongQuestionRepository;
 import com.vietanh.bilingualquiz.model.Question;
 
 /** Lets the learner retry one saved wrong question and updates the wrong list. */
@@ -81,8 +81,8 @@ public class RetryWrongQuestionActivity extends Activity {
             return;
         }
         boolean correct = question.isCorrect(choices.indexOfChild(findViewById(checkedId)));
-        try (QuizDbHelper database = new QuizDbHelper(this)) {
-            if (correct) database.deleteWrongQuestion(question.id, grade);
+        try (WrongQuestionRepository database = new WrongQuestionRepository(this)) {
+            database.recordRetry(question.id, grade, correct);
         } catch (SQLiteException error) {
             Log.e("RetryWrongQuestion", "Could not update wrong questions", error);
             Toast.makeText(this, vi ? "Không thể cập nhật danh sách câu sai."

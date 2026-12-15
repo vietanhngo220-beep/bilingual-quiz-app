@@ -10,7 +10,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
 import android.widget.LinearLayout;
-import com.vietanh.bilingualquiz.data.QuizDbHelper;
+import com.vietanh.bilingualquiz.data.WrongQuestionRepository;
 import com.vietanh.bilingualquiz.LanguageSettings;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.model.Question;
@@ -81,7 +81,7 @@ public class WrongQuestionsActivity extends Activity {
 
     private void showWrongQuestions() {
         questionList.removeAllViews();
-        QuizDbHelper database = new QuizDbHelper(this);
+        WrongQuestionRepository database = new WrongQuestionRepository(this);
         Map<Integer, List<Question>> sourceByGrade = new HashMap<>();
         QuestionRepository repository = new QuestionRepository(this);
         try (Cursor cursor = database.getWrongQuestions(selectedGrade)) {

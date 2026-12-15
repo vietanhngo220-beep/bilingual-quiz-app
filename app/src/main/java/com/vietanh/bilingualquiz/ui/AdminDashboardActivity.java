@@ -203,7 +203,7 @@ public class AdminDashboardActivity extends Activity {
         metrics.removeAllViews();
         try {
             StatisticsRepository repo = new StatisticsRepository(this);
-            StatisticsRepository.Summary s = repo.getAdminSummary(grade);
+            StatisticsRepository.Summary s = repo.getSummary(grade);
             long[] counts = repo.attemptsByGrade();
             boolean empty = s.practice + s.exams + s.legacy == 0;
             if (empty) AppUi.add(metrics, AppUi.text(this, label("Chưa có lượt làm bài cho bộ lọc này.",
@@ -213,9 +213,9 @@ public class AdminDashboardActivity extends Activity {
             tile(attempts, "◷", label("Lượt thi thử", "Mock exams"), "" + s.exams, 0xFFC5A1FF);
             LinearLayout scores = row();
             tile(scores, "★", label("Điểm trung bình", "Average score"),
-                    empty ? "—" : number(s.average) + "/10", 0xFFFFCD70);
+                    s.total == 0 ? "—" : number(s.average) + "/10", 0xFFFFCD70);
             tile(scores, "✓", label("Tỷ lệ đúng", "Accuracy"),
-                    empty ? "—" : number(s.accuracy) + "%", AppUi.GREEN);
+                    s.total == 0 ? "—" : number(s.accuracy) + "%", AppUi.GREEN);
             LinearLayout other = row();
             tile(other, "↻", label("Câu sai cần ôn", "To revisit"), "" + s.pendingWrong, 0xFFFF998A);
             tile(other, "◴", label("Lượt cũ chưa phân loại", "Unclassified attempts"), "" + s.legacy, 0xFF77DAEB);

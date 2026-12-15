@@ -12,6 +12,7 @@ import android.util.Log;
 import com.vietanh.bilingualquiz.LanguageSettings;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.data.QuizDbHelper;
+import com.vietanh.bilingualquiz.data.WrongQuestionRepository;
 import com.vietanh.bilingualquiz.model.Question;
 
 public class QuizActivity extends Activity {
@@ -92,12 +93,19 @@ public class QuizActivity extends Activity {
         score = correct ? 1 : 0;
 
         try (QuizDbHelper database = new QuizDbHelper(this)) {
-            database.savePracticeAttempt(grade, score, 1);
-            if (!correct) {
-                database.saveWrongQuestion(question.id, grade, question.questionVi,
-                        question.questionEn, question.getCorrectAnswer(true),
-                        question.getCorrectAnswer(false), question.getExplanation(true),
-                        question.getExplanation(false));
+            android.database.sqlite.SQLiteDatabase db = database.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                database.savePracticeAttempt(grade, score, 1);
+                if (!correct) {
+                    new WrongQuestionRepository(database).saveWrongQuestion(question.id, grade, question.questionVi,
+                            question.questionEn, question.getCorrectAnswer(true),
+                            question.getCorrectAnswer(false), question.getExplanation(true),
+                            question.getExplanation(false));
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
             }
         } catch (Exception databaseError) {
             Log.e(TAG, "Could not save quiz history", databaseError);
@@ -106,6 +114,8 @@ public class QuizActivity extends Activity {
                     ? "Không thể lưu lịch sử, nhưng kết quả vẫn được hiển thị."
                     : "History could not be saved, but the result will still be shown.",
                     Toast.LENGTH_LONG).show();
+            showResult(correct);
+            return;
         }
         Toast.makeText(this, (LanguageSettings.isVietnamese(this)
                 ? "Đã lưu kết quả: " : "Result saved: ") + score + "/1", Toast.LENGTH_LONG).show();
@@ -142,8 +152,3 @@ public class QuizActivity extends Activity {
         submit.setEnabled(false);
     }
 }
-
-
-
-
-

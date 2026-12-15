@@ -3,7 +3,6 @@ package com.vietanh.bilingualquiz.ui;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
-import android.database.Cursor;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
@@ -17,7 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
-import com.vietanh.bilingualquiz.data.QuizDbHelper;
+import com.vietanh.bilingualquiz.data.StatisticsRepository;
 
 /** Shared main layout combined with the statistics module and its saved filters. */
 public class StatisticsActivity extends Activity {
@@ -31,7 +30,10 @@ public class StatisticsActivity extends Activity {
     private StatisticsChartView gradeChart;
     private StatisticsChartView answerChart;
     private TextView attemptsValue;
-    private TextView totalValue;
+    private TextView practiceValue;
+    private TextView examValue;
+    private TextView legacyValue;
+    private TextView incorrectValue;
     private TextView averageValue;
     private TextView highestValue;
     private TextView empty;
@@ -83,14 +85,19 @@ public class StatisticsActivity extends Activity {
         add(screen, filterCard, 20);
 
         attemptsValue = value();
-        totalValue = value();
+        practiceValue = value();
+        examValue = value();
+        legacyValue = value();
+        incorrectValue = value();
         averageValue = value();
         highestValue = value();
         LinearLayout overview = metric(vi ? "Số bài đã làm" : "Attempts", attemptsValue,
                 vi ? "Tổng số lượt làm bài đã lưu" : "Total saved quiz attempts", true);
         add(screen, overview, 24);
         LinearLayout scores = AppUi.card(this);
-        scoreRow(scores, vi ? "Tổng điểm" : "Total score", totalValue, false);
+        scoreRow(scores, vi ? "Lượt luyện tập" : "Practice attempts", practiceValue, false);
+        scoreRow(scores, vi ? "Lượt thi thử" : "Mock exams", examValue, true);
+        scoreRow(scores, vi ? "Lượt cũ chưa phân loại" : "Unclassified attempts", legacyValue, true);
         scoreRow(scores, vi ? "Điểm trung bình" : "Average score", averageValue, true);
         scoreRow(scores, vi ? "Điểm cao nhất" : "Highest score", highestValue, true);
         add(screen, scores, 12);
@@ -100,6 +107,7 @@ public class StatisticsActivity extends Activity {
         accuracyValue = value();
         scoreRow(accuracyCard, vi ? "Tổng số câu trong bài" : "Assigned questions", questionsValue, false);
         scoreRow(accuracyCard, vi ? "Số câu đúng" : "Correct answers", correctValue, true);
+        scoreRow(accuracyCard, vi ? "Sai hoặc bỏ trống" : "Wrong or skipped", incorrectValue, true);
         scoreRow(accuracyCard, vi ? "Tỷ lệ trả lời đúng" : "Accuracy", accuracyValue, true);
         accuracyProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         accuracyProgress.setMax(1000);
@@ -235,18 +243,23 @@ public class StatisticsActivity extends Activity {
     }
 
     private void updateStatistics() {
-        try (QuizDbHelper database = new QuizDbHelper(this);
-             Cursor result = database.getStatistics(selectedGrade)) {
-            if (!result.moveToFirst()) return;
-            int count = result.getInt(0);
-            long correct = result.getLong(1);
-            long total = result.getLong(4);
-            double accuracy = total > 0 ? 100.0 * correct / total : 0;
-            String percent = String.format(java.util.Locale.US, "%.1f%%", accuracy);
+        try {
+            StatisticsRepository repository = new StatisticsRepository(this);
+            StatisticsRepository.Summary summary = repository.getSummary(selectedGrade);
+            long[] byGrade = repository.questionsByGrade();
+            long count = summary.practice + summary.exams + summary.legacy;
+            long correct = summary.correct;
+            long total = summary.total;
+            double accuracy = summary.accuracy;
+            java.util.Locale locale = vi ? java.util.Locale.forLanguageTag("vi-VN") : java.util.Locale.US;
+            String percent = total == 0 ? "—" : String.format(locale, "%.1f%%", accuracy);
             attemptsValue.setText(String.valueOf(count));
-            totalValue.setText(String.valueOf(correct));
-            averageValue.setText(String.format(java.util.Locale.US, "%.1f", result.getDouble(2)));
-            highestValue.setText(String.valueOf(result.getLong(3)));
+            practiceValue.setText(String.valueOf(summary.practice));
+            examValue.setText(String.valueOf(summary.exams));
+            legacyValue.setText(String.valueOf(summary.legacy));
+            incorrectValue.setText(String.valueOf(Math.max(0, total - correct)));
+            averageValue.setText(total == 0 ? "—" : String.format(locale, "%.1f/10", summary.average));
+            highestValue.setText(total == 0 ? "—" : String.format(locale, "%.1f/10", summary.highest));
             questionsValue.setText(String.valueOf(total));
             correctValue.setText(String.valueOf(correct));
             accuracyValue.setText(percent);
@@ -270,23 +283,22 @@ public class StatisticsActivity extends Activity {
                 int index = grade - first;
                 labels[index] = String.valueOf(grade);
                 colors[index] = Color.rgb(16, 155, 144);
-                try (Cursor gradeResult = database.getStatistics(grade)) {
-                    if (gradeResult.moveToFirst()) answered[index] = gradeResult.getLong(4);
-                }
+                answered[index] = byGrade[grade - 1];
             }
+            gradeChart.setVisibility(View.VISIBLE);
+            answerChart.setVisibility(View.VISIBLE);
             gradeChart.setData(labels, answered, colors);
-        } catch (Exception error) {
-            // A stale or partially-created local database should not crash the statistics screen.
-            attemptsValue.setText("0");
-            totalValue.setText("0");
-            averageValue.setText("0.0");
-            highestValue.setText("0");
-            questionsValue.setText("0");
-            correctValue.setText("0");
-            accuracyValue.setText("0.0%");
+        } catch (android.database.sqlite.SQLiteException error) {
+            android.util.Log.e("Statistics", "Cannot read results", error);
+            for (TextView field : new TextView[]{attemptsValue, practiceValue, examValue, legacyValue,
+                    incorrectValue, averageValue, highestValue, questionsValue, correctValue, accuracyValue}) {
+                field.setText("—");
+            }
+            gradeChart.setVisibility(View.GONE);
+            answerChart.setVisibility(View.GONE);
             accuracyProgress.setProgress(0);
             empty.setVisibility(View.VISIBLE);
-            empty.setText(vi ? "Chưa có dữ liệu thống kê." : "No statistics data yet.");
+            empty.setText(vi ? "Không đọc được thống kê." : "Cannot read statistics.");
         }
     }
 
