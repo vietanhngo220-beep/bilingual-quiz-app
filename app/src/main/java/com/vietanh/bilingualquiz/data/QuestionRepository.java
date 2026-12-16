@@ -2,6 +2,7 @@ package com.vietanh.bilingualquiz.data;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
@@ -20,51 +21,60 @@ import java.util.Set;
 
 public class QuestionRepository {
     private static final String TAG = "QuestionRepository";
+    private static final String PREF_NAME = "quiz_prefs";
+    private static final String SEEDED_KEY = "assets_seeded_v7";
+
     private final Context context;
     private final QuizDbHelper dbHelper;
 
     public QuestionRepository(Context context) {
         this.context = context.getApplicationContext();
         this.dbHelper = new QuizDbHelper(this.context);
+        seedAssetsIfNeeded();
     }
 
-    public void importQuestionsFromAssetsIfNeeded() {
-        try {
-            InputStream is = context.getAssets().open("questions_sample.json");
-            BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
-            }
-            reader.close();
-            is.close();
-
-            String jsonStr = sb.toString();
-            JSONObject jsonObject = new JSONObject(jsonStr);
-            JSONArray jsonArray = jsonObject.getJSONArray("questions");
-
-            SQLiteDatabase db = dbHelper.getWritableDatabase();
-            db.beginTransaction();
+    public void seedAssetsIfNeeded() {
+        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        boolean seeded = prefs.getBoolean(SEEDED_KEY, false);
+        if (!seeded) {
             try {
-                for (int i = 0; i < jsonArray.length(); i++) {
-                    JSONObject obj = jsonArray.getJSONObject(i);
-                    ContentValues values = parseQuestionObjectToValues(obj);
-                    if (values != null) {
-                        db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
-                    }
+                InputStream is = context.getAssets().open("questions_sample.json");
+                BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line);
                 }
-                db.setTransactionSuccessful();
-            } finally {
-                db.endTransaction();
+                reader.close();
+                is.close();
+
+                String jsonStr = sb.toString();
+                JSONObject jsonObject = new JSONObject(jsonStr);
+                JSONArray jsonArray = jsonObject.getJSONArray("questions");
+
+                SQLiteDatabase db = dbHelper.getWritableDatabase();
+                db.beginTransaction();
+                try {
+                    for (int i = 0; i < jsonArray.length(); i++) {
+                        JSONObject obj = jsonArray.getJSONObject(i);
+                        ContentValues values = parseQuestionObjectToValues(obj);
+                        if (values != null) {
+                            db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                        }
+                    }
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
+                }
+
+                prefs.edit().putBoolean(SEEDED_KEY, true).apply();
+            } catch (Exception e) {
+                Log.e(TAG, "Error seeding questions from assets", e);
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error importing questions from assets", e);
         }
     }
 
     public List<Question> getQuestionsByGrade(int grade) {
-        importQuestionsFromAssetsIfNeeded();
         List<Question> list = new ArrayList<>();
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         try (Cursor cursor = db.query("questions", null, "grade = ? AND is_hidden = 0",
@@ -73,32 +83,12 @@ public class QuestionRepository {
                 list.add(cursorToQuestion(cursor));
             }
         }
-
-        if (list.isEmpty()) {
-            Question q = new Question();
-            q.id = 9999 + grade;
-            q.grade = grade;
-            q.subject = "General";
-            q.questionVi = "Mẫu câu hỏi cho lớp " + grade + " là gì?";
-            q.questionEn = "What is this sample question for grade " + grade + "?";
-            q.options = new String[]{
-                "Đáp án A / Answer A",
-                "Đáp án B / Answer B",
-                "Đáp án C / Answer C",
-                "Đáp án D / Answer D"
-            };
-            q.correctIndex = 0;
-            q.explanation = "Dữ liệu mẫu / Sample explanation";
-            q.isHidden = false;
-            list.add(q);
-        }
-        return list;
+        return list; // Return empty list if no questions available (no dummy generation)
     }
 
     // --- Admin Methods ---
 
     public List<Question> getAllQuestions(int gradeFilter) {
-        importQuestionsFromAssetsIfNeeded();
         List<Question> list = new ArrayList<>();
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         String selection = gradeFilter > 0 ? "grade = ?" : null;
@@ -113,7 +103,6 @@ public class QuestionRepository {
     }
 
     public List<Question> searchQuestions(String query, int gradeFilter) {
-        importQuestionsFromAssetsIfNeeded();
         List<Question> list = new ArrayList<>();
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         StringBuilder selection = new StringBuilder("1=1");
@@ -225,15 +214,19 @@ public class QuestionRepository {
                 obj.put("subject", q.subject);
                 obj.put("questionVi", q.questionVi);
                 obj.put("questionEn", q.questionEn);
-                JSONArray optArray = new JSONArray();
-                if (q.options != null) {
-                    for (String opt : q.options) {
-                        optArray.put(opt);
-                    }
+
+                JSONArray optViArr = new JSONArray();
+                JSONArray optEnArr = new JSONArray();
+                for (int j = 0; j < Question.OPTION_COUNT; j++) {
+                    optViArr.put(q.optionsVi[j] != null ? q.optionsVi[j] : "");
+                    optEnArr.put(q.optionsEn[j] != null ? q.optionsEn[j] : "");
                 }
-                obj.put("options", optArray);
+                obj.put("optionsVi", optViArr);
+                obj.put("optionsEn", optEnArr);
+
                 obj.put("correctIndex", q.correctIndex);
-                obj.put("explanation", q.explanation);
+                obj.put("explanationVi", q.explanationVi != null ? q.explanationVi : "");
+                obj.put("explanationEn", q.explanationEn != null ? q.explanationEn : "");
                 obj.put("is_hidden", q.isHidden ? 1 : 0);
                 jsonArray.put(obj);
             }
@@ -255,18 +248,29 @@ public class QuestionRepository {
             String qEn = JsonQuestionValidator.getField(obj, "questionEn", "question_en");
             if (qEn.isEmpty()) qEn = qVi;
 
-            String[] options = new String[Question.OPTION_COUNT];
-            JSONArray optArr = JsonQuestionValidator.getJsonArray(obj, "options");
+            String[] optionsVi = new String[Question.OPTION_COUNT];
+            String[] optionsEn = new String[Question.OPTION_COUNT];
+
             JSONArray optViArr = JsonQuestionValidator.getJsonArray(obj, "optionsVi", "options_vi");
             JSONArray optEnArr = JsonQuestionValidator.getJsonArray(obj, "optionsEn", "options_en");
+            JSONArray optArr = JsonQuestionValidator.getJsonArray(obj, "options");
 
-            if (optArr != null) {
-                for (int j = 0; j < Math.min(optArr.length(), Question.OPTION_COUNT); j++) {
-                    options[j] = optArr.optString(j, "");
+            if (optViArr != null && optEnArr != null) {
+                for (int j = 0; j < Question.OPTION_COUNT; j++) {
+                    optionsVi[j] = optViArr.optString(j, "");
+                    optionsEn[j] = optEnArr.optString(j, "");
                 }
-            } else if (optViArr != null && optEnArr != null) {
-                for (int j = 0; j < Math.min(Math.min(optViArr.length(), optEnArr.length()), Question.OPTION_COUNT); j++) {
-                    options[j] = optViArr.optString(j, "") + " / " + optEnArr.optString(j, "");
+            } else if (optArr != null) {
+                for (int j = 0; j < Math.min(optArr.length(), Question.OPTION_COUNT); j++) {
+                    String opt = optArr.optString(j, "");
+                    if (opt.contains("/")) {
+                        String[] parts = opt.split("\\s*/\\s*", 2);
+                        optionsVi[j] = parts[0].trim();
+                        optionsEn[j] = parts.length > 1 ? parts[1].trim() : parts[0].trim();
+                    } else {
+                        optionsVi[j] = opt;
+                        optionsEn[j] = opt;
+                    }
                 }
             }
 
@@ -276,14 +280,18 @@ public class QuestionRepository {
             String expEn = JsonQuestionValidator.getField(obj, "explanationEn", "explanation_en");
             String expSingle = JsonQuestionValidator.getField(obj, "explanation");
 
-            String explanation;
-            if (!expSingle.isEmpty()) {
-                explanation = expSingle;
-            } else if (!expVi.isEmpty() && !expEn.isEmpty()) {
-                explanation = expVi + " / " + expEn;
-            } else {
-                explanation = !expVi.isEmpty() ? expVi : (!expEn.isEmpty() ? expEn : "Giải thích / Explanation");
+            if (!expSingle.isEmpty() && expVi.isEmpty() && expEn.isEmpty()) {
+                if (expSingle.contains("/")) {
+                    String[] parts = expSingle.split("\\s*/\\s*", 2);
+                    expVi = parts[0].trim();
+                    expEn = parts.length > 1 ? parts[1].trim() : parts[0].trim();
+                } else {
+                    expVi = expSingle;
+                    expEn = expSingle;
+                }
             }
+            if (expVi.isEmpty()) expVi = "Giải thích / Explanation";
+            if (expEn.isEmpty()) expEn = expVi;
 
             int isHidden = obj.optInt("is_hidden", obj.optBoolean("isHidden", false) ? 1 : 0);
 
@@ -294,10 +302,12 @@ public class QuestionRepository {
             values.put("question_vi", qVi);
             values.put("question_en", qEn);
             for (int j = 0; j < Question.OPTION_COUNT; j++) {
-                values.put("option_" + j, options[j] != null ? options[j] : "");
+                values.put("option_vi_" + j, optionsVi[j] != null ? optionsVi[j] : "");
+                values.put("option_en_" + j, optionsEn[j] != null ? optionsEn[j] : "");
             }
             values.put("correct_index", correctIndex);
-            values.put("explanation", explanation);
+            values.put("explanation_vi", expVi);
+            values.put("explanation_en", expEn);
             values.put("is_hidden", isHidden);
             return values;
         } catch (Exception e) {
@@ -325,12 +335,42 @@ public class QuestionRepository {
         q.questionVi = cursor.getString(cursor.getColumnIndexOrThrow("question_vi"));
         q.questionEn = cursor.getString(cursor.getColumnIndexOrThrow("question_en"));
 
-        q.options = new String[Question.OPTION_COUNT];
+        q.optionsVi = new String[Question.OPTION_COUNT];
+        q.optionsEn = new String[Question.OPTION_COUNT];
         for (int j = 0; j < Question.OPTION_COUNT; j++) {
-            q.options[j] = cursor.getString(cursor.getColumnIndexOrThrow("option_" + j));
+            // Support both new separate option_vi_X/option_en_X columns and legacy option_X columns
+            try {
+                q.optionsVi[j] = cursor.getString(cursor.getColumnIndexOrThrow("option_vi_" + j));
+                q.optionsEn[j] = cursor.getString(cursor.getColumnIndexOrThrow("option_en_" + j));
+            } catch (Exception e) {
+                String legacyOpt = cursor.getString(cursor.getColumnIndexOrThrow("option_" + j));
+                if (legacyOpt != null && legacyOpt.contains("/")) {
+                    String[] parts = legacyOpt.split("\\s*/\\s*", 2);
+                    q.optionsVi[j] = parts[0].trim();
+                    q.optionsEn[j] = parts.length > 1 ? parts[1].trim() : parts[0].trim();
+                } else {
+                    q.optionsVi[j] = legacyOpt != null ? legacyOpt : "";
+                    q.optionsEn[j] = legacyOpt != null ? legacyOpt : "";
+                }
+            }
         }
         q.correctIndex = cursor.getInt(cursor.getColumnIndexOrThrow("correct_index"));
-        q.explanation = cursor.getString(cursor.getColumnIndexOrThrow("explanation"));
+
+        try {
+            q.explanationVi = cursor.getString(cursor.getColumnIndexOrThrow("explanation_vi"));
+            q.explanationEn = cursor.getString(cursor.getColumnIndexOrThrow("explanation_en"));
+        } catch (Exception e) {
+            String legacyExp = cursor.getString(cursor.getColumnIndexOrThrow("explanation"));
+            if (legacyExp != null && legacyExp.contains("/")) {
+                String[] parts = legacyExp.split("\\s*/\\s*", 2);
+                q.explanationVi = parts[0].trim();
+                q.explanationEn = parts.length > 1 ? parts[1].trim() : parts[0].trim();
+            } else {
+                q.explanationVi = legacyExp != null ? legacyExp : "";
+                q.explanationEn = legacyExp != null ? legacyExp : "";
+            }
+        }
+
         q.isHidden = cursor.getInt(cursor.getColumnIndexOrThrow("is_hidden")) == 1;
         return q;
     }
@@ -342,13 +382,19 @@ public class QuestionRepository {
         values.put("subject", q.subject);
         values.put("question_vi", q.questionVi);
         values.put("question_en", q.questionEn);
-        if (q.options != null) {
-            for (int i = 0; i < Math.min(q.options.length, Question.OPTION_COUNT); i++) {
-                values.put("option_" + i, q.options[i]);
+        if (q.optionsVi != null) {
+            for (int i = 0; i < Math.min(q.optionsVi.length, Question.OPTION_COUNT); i++) {
+                values.put("option_vi_" + i, q.optionsVi[i] != null ? q.optionsVi[i] : "");
+            }
+        }
+        if (q.optionsEn != null) {
+            for (int i = 0; i < Math.min(q.optionsEn.length, Question.OPTION_COUNT); i++) {
+                values.put("option_en_" + i, q.optionsEn[i] != null ? q.optionsEn[i] : "");
             }
         }
         values.put("correct_index", q.correctIndex);
-        values.put("explanation", q.explanation);
+        values.put("explanation_vi", q.explanationVi != null ? q.explanationVi : "");
+        values.put("explanation_en", q.explanationEn != null ? q.explanationEn : "");
         values.put("is_hidden", q.isHidden ? 1 : 0);
         return values;
     }

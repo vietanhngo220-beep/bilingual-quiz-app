@@ -43,20 +43,20 @@ public class DataAndPracticeTest {
     }
 
     @Test
-    public void test1_importTwiceNoDuplicate() {
-        repository.importQuestionsFromAssetsIfNeeded();
+    public void test1_seedOnceNoDuplicate() {
+        repository.seedAssetsIfNeeded();
         int count1 = repository.getTotalQuestionCount();
 
-        repository.importQuestionsFromAssetsIfNeeded();
+        repository.seedAssetsIfNeeded();
         int count2 = repository.getTotalQuestionCount();
 
-        Assert.assertEquals("Question count should not duplicate when importing twice", count1, count2);
+        Assert.assertEquals("Question count should not duplicate when seeding twice", count1, count2);
         Assert.assertTrue("Total questions should be greater than 0", count1 > 0);
     }
 
     @Test
     public void test2_getQuestionsByGrade() {
-        repository.importQuestionsFromAssetsIfNeeded();
+        repository.seedAssetsIfNeeded();
 
         List<Question> grade8Questions = repository.getQuestionsByGrade(8);
         List<Question> grade11Questions = repository.getQuestionsByGrade(11);
@@ -80,7 +80,7 @@ public class DataAndPracticeTest {
 
     @Test
     public void test3_bilingualContentNotNullOrEmpty() {
-        repository.importQuestionsFromAssetsIfNeeded();
+        repository.seedAssetsIfNeeded();
 
         int[] grades = {8, 11, 12};
         for (int grade : grades) {
@@ -92,8 +92,11 @@ public class DataAndPracticeTest {
                 Assert.assertNotNull("Question ID " + q.id + " questionEn is null", q.questionEn);
                 Assert.assertFalse("Question ID " + q.id + " questionEn is empty", q.questionEn.trim().isEmpty());
 
-                Assert.assertNotNull("Question ID " + q.id + " options is null", q.options);
-                Assert.assertEquals("Question ID " + q.id + " options count must be 4", Question.OPTION_COUNT, q.options.length);
+                Assert.assertNotNull("Question ID " + q.id + " optionsVi is null", q.optionsVi);
+                Assert.assertEquals("Question ID " + q.id + " optionsVi count must be 4", Question.OPTION_COUNT, q.optionsVi.length);
+
+                Assert.assertNotNull("Question ID " + q.id + " optionsEn is null", q.optionsEn);
+                Assert.assertEquals("Question ID " + q.id + " optionsEn count must be 4", Question.OPTION_COUNT, q.optionsEn.length);
 
                 for (int i = 0; i < Question.OPTION_COUNT; i++) {
                     String optVi = q.getOption(i, true);
@@ -106,15 +109,18 @@ public class DataAndPracticeTest {
                     Assert.assertFalse("Option EN at index " + i + " is empty", optEn.trim().isEmpty());
                 }
 
-                Assert.assertNotNull("Explanation is null for question ID " + q.id, q.explanation);
-                Assert.assertFalse("Explanation is empty for question ID " + q.id, q.explanation.trim().isEmpty());
+                Assert.assertNotNull("ExplanationVi is null for question ID " + q.id, q.explanationVi);
+                Assert.assertFalse("ExplanationVi is empty for question ID " + q.id, q.explanationVi.trim().isEmpty());
+
+                Assert.assertNotNull("ExplanationEn is null for question ID " + q.id, q.explanationEn);
+                Assert.assertFalse("ExplanationEn is empty for question ID " + q.id, q.explanationEn.trim().isEmpty());
             }
         }
     }
 
     @Test
     public void test4_quizActivityShowsExplanation() {
-        repository.importQuestionsFromAssetsIfNeeded();
+        repository.seedAssetsIfNeeded();
 
         Intent intent = new Intent(context, QuizActivity.class);
         intent.putExtra("grade", 8);
@@ -139,7 +145,7 @@ public class DataAndPracticeTest {
 
     @Test
     public void test5_allGradesHave25Questions() {
-        repository.importQuestionsFromAssetsIfNeeded();
+        repository.seedAssetsIfNeeded();
         Assert.assertEquals("Total question count should be 300", 300, repository.getTotalQuestionCount());
 
         for (int g = 1; g <= 12; g++) {

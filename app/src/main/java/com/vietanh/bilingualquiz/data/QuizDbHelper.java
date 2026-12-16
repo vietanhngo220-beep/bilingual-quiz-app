@@ -6,10 +6,10 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
-/** Stores quiz attempts, wrong questions, questions, and user answers safely without data loss. */
+/** Stores quiz attempts, wrong questions, questions, and user answers safely with separate VI/EN fields. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
-    private static final int DATABASE_VERSION = 6;
+    private static final int DATABASE_VERSION = 7;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -33,12 +33,10 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "subject TEXT, " +
                 "question_vi TEXT NOT NULL, " +
                 "question_en TEXT, " +
-                "option_0 TEXT, " +
-                "option_1 TEXT, " +
-                "option_2 TEXT, " +
-                "option_3 TEXT, " +
+                "option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, " +
+                "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT, " +
+                "explanation_vi TEXT, explanation_en TEXT, " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -58,14 +56,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
             db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
         }
-        if (oldVersion < 6) {
-            try {
-                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
-            } catch (Exception e) {
-                // Column might already exist
-            }
-        }
-        // Safe upgrade without dropping existing tables or losing user data
+        // Ensure table exists with new separate VI/EN option columns
         db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, " +
@@ -82,12 +73,10 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "subject TEXT, " +
                 "question_vi TEXT NOT NULL, " +
                 "question_en TEXT, " +
-                "option_0 TEXT, " +
-                "option_1 TEXT, " +
-                "option_2 TEXT, " +
-                "option_3 TEXT, " +
+                "option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, " +
+                "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT, " +
+                "explanation_vi TEXT, explanation_en TEXT, " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -95,6 +84,21 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "selected_index INTEGER NOT NULL, " +
                 "is_correct INTEGER NOT NULL, " +
                 "timestamp INTEGER NOT NULL)");
+
+        // Try adding new columns if upgrading from v6 or lower
+        try {
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_vi_0 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_vi_1 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_vi_2 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_vi_3 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_en_0 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_en_1 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_en_2 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN option_en_3 TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN explanation_vi TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN explanation_en TEXT");
+            db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
+        } catch (Exception ignored) {}
     }
 
     public long saveAttempt(int grade, int score, int total) {

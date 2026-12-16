@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Strict JSON question validator supporting multiple fallback key naming conventions. */
+/** Strict JSON question validator with separated Vietnamese and English options and explanation checks. */
 public class JsonQuestionValidator {
 
     public static class ValidationResult {
@@ -75,7 +75,7 @@ public class JsonQuestionValidator {
                     errors.add("Question (id=" + id + ") is missing or has empty 'subject'.");
                 }
 
-                // Check question Vi and En with fallbacks
+                // Check question Vi and En
                 String qVi = getField(obj, "questionVi", "question_vi", "question");
                 if (qVi.isEmpty()) {
                     errors.add("Question (id=" + id + ") is missing Vietnamese question text.");
@@ -86,34 +86,42 @@ public class JsonQuestionValidator {
                     errors.add("Question (id=" + id + ") is missing English question text.");
                 }
 
-                // Check options (either single 'options' array of "VI / EN" or separate vi/en arrays)
-                if (!obj.has("options") && !obj.has("optionsVi") && !obj.has("options_vi") && !obj.has("optionsEn") && !obj.has("options_en")) {
-                    errors.add("Question (id=" + id + ") is missing required field 'options'.");
-                } else {
-                    JSONArray optArr = obj.optJSONArray("options");
-                    JSONArray optViArr = getJsonArray(obj, "optionsVi", "options_vi");
-                    JSONArray optEnArr = getJsonArray(obj, "optionsEn", "options_en");
+                // Check optionsVi and optionsEn (or single options array)
+                JSONArray optViArr = getJsonArray(obj, "optionsVi", "options_vi");
+                JSONArray optEnArr = getJsonArray(obj, "optionsEn", "options_en");
+                JSONArray optArr = getJsonArray(obj, "options");
 
-                    if (optArr != null) {
-                        if (optArr.length() != Question.OPTION_COUNT) {
-                            errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options.");
-                        } else {
-                            for (int j = 0; j < optArr.length(); j++) {
-                                String opt = optArr.optString(j, "").trim();
-                                if (opt.isEmpty()) {
-                                    errors.add("Question (id=" + id + ") has empty option at index " + j + ".");
-                                } else if (!opt.contains("/")) {
-                                    errors.add("Question (id=" + id + ") option " + j + " ('" + opt + "') does not match bilingual format 'VI / EN' (missing '/').");
-                                }
+                if (optViArr != null && optEnArr != null) {
+                    if (optViArr.length() != Question.OPTION_COUNT) {
+                        errors.add("Question (id=" + id + ") optionsVi must have exactly " + Question.OPTION_COUNT + " elements.");
+                    } else {
+                        for (int j = 0; j < optViArr.length(); j++) {
+                            if (optViArr.isNull(j) || optViArr.optString(j, "").trim().isEmpty()) {
+                                errors.add("Câu ID " + id + ": Đáp án tiếng Việt thứ " + (j + 1) + " không được để trống");
                             }
                         }
-                    } else if (optViArr != null && optEnArr != null) {
-                        if (optViArr.length() != Question.OPTION_COUNT || optEnArr.length() != Question.OPTION_COUNT) {
-                            errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options for both VI and EN.");
-                        }
-                    } else {
-                        errors.add("Question (id=" + id + ") has invalid options format.");
                     }
+                    if (optEnArr.length() != Question.OPTION_COUNT) {
+                        errors.add("Question (id=" + id + ") optionsEn must have exactly " + Question.OPTION_COUNT + " elements.");
+                    } else {
+                        for (int j = 0; j < optEnArr.length(); j++) {
+                            if (optEnArr.isNull(j) || optEnArr.optString(j, "").trim().isEmpty()) {
+                                errors.add("Câu ID " + id + ": Đáp án tiếng Anh thứ " + (j + 1) + " không được để trống");
+                            }
+                        }
+                    }
+                } else if (optArr != null) {
+                    if (optArr.length() != Question.OPTION_COUNT) {
+                        errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options.");
+                    } else {
+                        for (int j = 0; j < optArr.length(); j++) {
+                            if (optArr.isNull(j) || optArr.optString(j, "").trim().isEmpty()) {
+                                errors.add("Câu ID " + id + ": Đáp án thứ " + (j + 1) + " không được để trống");
+                            }
+                        }
+                    }
+                } else {
+                    errors.add("Question (id=" + id + ") is missing required field 'options' or 'optionsVi'/'optionsEn'.");
                 }
 
                 // Check correctIndex
@@ -126,11 +134,11 @@ public class JsonQuestionValidator {
                     }
                 }
 
-                // Check explanation (explanation, explanationVi + explanationEn, etc.)
+                // Check explanationVi and explanationEn (or explanation)
                 String expVi = getField(obj, "explanationVi", "explanation_vi");
                 String expEn = getField(obj, "explanationEn", "explanation_en");
                 String expSingle = getField(obj, "explanation");
-                if (expSingle.isEmpty() && (expVi.isEmpty() || expEn.isEmpty())) {
+                if (expSingle.isEmpty() && expVi.isEmpty() && expEn.isEmpty()) {
                     errors.add("Question (id=" + id + ") is missing or has empty 'explanation'.");
                 }
             }

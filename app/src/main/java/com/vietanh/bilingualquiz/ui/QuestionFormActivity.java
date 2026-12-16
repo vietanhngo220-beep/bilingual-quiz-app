@@ -20,8 +20,10 @@ public class QuestionFormActivity extends Activity {
     private int editQuestionId = -1;
 
     private EditText idInput, gradeInput, subjectInput, qViInput, qEnInput;
-    private EditText opt1Input, opt2Input, opt3Input, opt4Input;
-    private EditText correctIndexInput, expInput;
+    private EditText optVi1, optVi2, optVi3, optVi4;
+
+    private EditText optEn1, optEn2, optEn3, optEn4;
+    private EditText correctIndexInput, expViInput, expEnInput;
     private CheckBox hiddenCheck;
 
     @Override
@@ -43,14 +45,21 @@ public class QuestionFormActivity extends Activity {
         qViInput = addField(screen, vi ? "Nội dung câu hỏi (VI):" : "Question (VI):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         qEnInput = addField(screen, vi ? "Nội dung câu hỏi (EN):" : "Question (EN):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 
-        AppUi.add(screen, AppUi.text(this, vi ? "4 Lựa chọn (Định dạng: 'Tiếng Việt / English'):" : "4 Options (Format: 'Vietnamese / English'):", 15, AppUi.BLUE, true), 12);
-        opt1Input = addField(screen, "Option 0:", InputType.TYPE_CLASS_TEXT);
-        opt2Input = addField(screen, "Option 1:", InputType.TYPE_CLASS_TEXT);
-        opt3Input = addField(screen, "Option 2:", InputType.TYPE_CLASS_TEXT);
-        opt4Input = addField(screen, "Option 3:", InputType.TYPE_CLASS_TEXT);
+        AppUi.add(screen, AppUi.text(this, vi ? "4 Lựa chọn Tiếng Việt (A, B, C, D):" : "4 Vietnamese Options (A, B, C, D):", 15, AppUi.BLUE, true), 12);
+        optVi1 = addField(screen, "Option A (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi2 = addField(screen, "Option B (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi3 = addField(screen, "Option C (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi4 = addField(screen, "Option D (VI):", InputType.TYPE_CLASS_TEXT);
+
+        AppUi.add(screen, AppUi.text(this, vi ? "4 Lựa chọn Tiếng Anh (A, B, C, D):" : "4 English Options (A, B, C, D):", 15, AppUi.BLUE, true), 12);
+        optEn1 = addField(screen, "Option A (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn2 = addField(screen, "Option B (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn3 = addField(screen, "Option C (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn4 = addField(screen, "Option D (EN):", InputType.TYPE_CLASS_TEXT);
 
         correctIndexInput = addField(screen, vi ? "Đáp án đúng (Index 0, 1, 2 hoặc 3):" : "Correct Index (0, 1, 2 or 3):", InputType.TYPE_CLASS_NUMBER);
-        expInput = addField(screen, vi ? "Giải thích ('Giải thích VI / Explanation EN'):" : "Explanation ('VI / EN'):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        expViInput = addField(screen, vi ? "Giải thích (VI):" : "Explanation (VI):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        expEnInput = addField(screen, vi ? "Giải thích (EN):" : "Explanation (EN):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 
         hiddenCheck = new CheckBox(this);
         hiddenCheck.setText(vi ? "Ẩn câu hỏi (Hidden)" : "Hide Question");
@@ -91,14 +100,21 @@ public class QuestionFormActivity extends Activity {
                 subjectInput.setText(q.subject != null ? q.subject : "");
                 qViInput.setText(q.questionVi != null ? q.questionVi : "");
                 qEnInput.setText(q.questionEn != null ? q.questionEn : "");
-                if (q.options != null && q.options.length >= 4) {
-                    opt1Input.setText(q.options[0]);
-                    opt2Input.setText(q.options[1]);
-                    opt3Input.setText(q.options[2]);
-                    opt4Input.setText(q.options[3]);
+                if (q.optionsVi != null && q.optionsVi.length >= 4) {
+                    optVi1.setText(q.optionsVi[0]);
+                    optVi2.setText(q.optionsVi[1]);
+                    optVi3.setText(q.optionsVi[2]);
+                    optVi4.setText(q.optionsVi[3]);
+                }
+                if (q.optionsEn != null && q.optionsEn.length >= 4) {
+                    optEn1.setText(q.optionsEn[0]);
+                    optEn2.setText(q.optionsEn[1]);
+                    optEn3.setText(q.optionsEn[2]);
+                    optEn4.setText(q.optionsEn[3]);
                 }
                 correctIndexInput.setText(String.valueOf(q.correctIndex));
-                expInput.setText(q.explanation != null ? q.explanation : "");
+                expViInput.setText(q.explanationVi != null ? q.explanationVi : "");
+                expEnInput.setText(q.explanationEn != null ? q.explanationEn : "");
                 hiddenCheck.setChecked(q.isHidden);
                 break;
             }
@@ -113,12 +129,20 @@ public class QuestionFormActivity extends Activity {
             String subject = subjectInput.getText().toString().trim();
             String qVi = qViInput.getText().toString().trim();
             String qEn = qEnInput.getText().toString().trim();
-            String o1 = opt1Input.getText().toString().trim();
-            String o2 = opt2Input.getText().toString().trim();
-            String o3 = opt3Input.getText().toString().trim();
-            String o4 = opt4Input.getText().toString().trim();
+
+            String oVi1 = optVi1.getText().toString().trim();
+            String oVi2 = optVi2.getText().toString().trim();
+            String oVi3 = optVi3.getText().toString().trim();
+            String oVi4 = optVi4.getText().toString().trim();
+
+            String oEn1 = optEn1.getText().toString().trim();
+            String oEn2 = optEn2.getText().toString().trim();
+            String oEn3 = optEn3.getText().toString().trim();
+            String oEn4 = optEn4.getText().toString().trim();
+
             int correctIndex = Integer.parseInt(correctIndexInput.getText().toString().trim());
-            String exp = expInput.getText().toString().trim();
+            String expVi = expViInput.getText().toString().trim();
+            String expEn = expEnInput.getText().toString().trim();
             boolean isHidden = hiddenCheck.isChecked();
 
             if (grade < 1 || grade > 12) {
@@ -129,24 +153,24 @@ public class QuestionFormActivity extends Activity {
                 Toast.makeText(this, vi ? "Vui lòng nhập đầy đủ nội dung câu hỏi và môn học." : "Please fill in subject and question text.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (o1.isEmpty() || o2.isEmpty() || o3.isEmpty() || o4.isEmpty()) {
-                Toast.makeText(this, vi ? "Vui lòng nhập đủ 4 lựa chọn." : "Please enter all 4 options.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (!o1.contains("/") || !o2.contains("/") || !o3.contains("/") || !o4.contains("/")) {
-                Toast.makeText(this, vi ? "Các lựa chọn phải theo định dạng 'Tiếng Việt / English'." : "Options must follow 'Vietnamese / English' format.", Toast.LENGTH_SHORT).show();
+            if (oVi1.isEmpty() || oVi2.isEmpty() || oVi3.isEmpty() || oVi4.isEmpty() ||
+                oEn1.isEmpty() || oEn2.isEmpty() || oEn3.isEmpty() || oEn4.isEmpty()) {
+                Toast.makeText(this, vi ? "Vui lòng nhập đủ 4 lựa chọn tiếng Việt và tiếng Anh." : "Please enter all 4 options for both VI and EN.", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (correctIndex < 0 || correctIndex >= Question.OPTION_COUNT) {
                 Toast.makeText(this, vi ? "Đáp án đúng phải từ 0 đến 3." : "Correct index must be 0..3.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (exp.isEmpty()) {
-                Toast.makeText(this, vi ? "Vui lòng nhập phần giải thích." : "Please enter explanation.", Toast.LENGTH_SHORT).show();
+            if (expVi.isEmpty() || expEn.isEmpty()) {
+                Toast.makeText(this, vi ? "Vui lòng nhập phần giải thích tiếng Việt và tiếng Anh." : "Please enter explanation for both VI and EN.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            Question q = new Question(id, grade, subject, qVi, qEn, new String[]{o1, o2, o3, o4}, correctIndex, exp, isHidden);
+            Question q = new Question(id, grade, subject, qVi, qEn,
+                    new String[]{oVi1, oVi2, oVi3, oVi4},
+                    new String[]{oEn1, oEn2, oEn3, oEn4},
+                    correctIndex, expVi, expEn, isHidden);
 
             boolean success;
             if (editQuestionId != -1) {
