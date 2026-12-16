@@ -1,6 +1,8 @@
+
 package com.vietanh.bilingualquiz.model;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 /** Shared data structure for every bilingual multiple-choice question. */
 public class Question {
@@ -14,16 +16,25 @@ public class Question {
     public String[] options;
     public int correctIndex;
     public String explanation;
+    public String difficulty;
     public boolean isHidden;
 
     public Question() {
         options = new String[OPTION_COUNT];
+        difficulty = "medium";
         isHidden = false;
     }
 
     public Question(int id, int grade, String subject, String questionVi,
                     String questionEn, String[] options, int correctIndex,
                     String explanation, boolean isHidden) {
+        this(id, grade, subject, questionVi, questionEn, options,
+                correctIndex, explanation, "medium", isHidden);
+    }
+
+    public Question(int id, int grade, String subject, String questionVi,
+                    String questionEn, String[] options, int correctIndex,
+                    String explanation, String difficulty, boolean isHidden) {
         this.id = id;
         this.grade = grade;
         this.subject = subject;
@@ -32,7 +43,22 @@ public class Question {
         this.options = options == null ? new String[OPTION_COUNT] : options;
         this.correctIndex = correctIndex;
         this.explanation = explanation;
+        this.difficulty = normalizeDifficulty(difficulty);
         this.isHidden = isHidden;
+    }
+
+    public static String normalizeDifficulty(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return "medium";
+        }
+        String val = raw.trim().toLowerCase(Locale.US);
+        if ("easy".equals(val) || "de".equals(val) || "dễ".equals(val)) {
+            return "easy";
+        }
+        if ("hard".equals(val) || "kho".equals(val) || "khó".equals(val)) {
+            return "hard";
+        }
+        return "medium";
     }
 
     public boolean isCorrect(int selectedIndex) {
@@ -79,6 +105,7 @@ public class Question {
                 "id=" + id +
                 ", grade=" + grade +
                 ", subject='" + subject + '\'' +
+                ", difficulty='" + difficulty + '\'' +
                 ", options=" + Arrays.toString(options) +
                 ", correctIndex=" + correctIndex +
                 ", isHidden=" + isHidden +

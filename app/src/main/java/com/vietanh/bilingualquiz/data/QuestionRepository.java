@@ -5,10 +5,13 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
+
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.util.JsonQuestionValidator;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -70,6 +73,7 @@ public class QuestionRepository {
                     }
                     values.put("correct_index", obj.has("correctIndex") ? obj.optInt("correctIndex") : obj.optInt("correct_index"));
                     values.put("explanation", obj.has("explanation") ? obj.optString("explanation") : obj.optString("explanation_vi"));
+                    values.put("difficulty", Question.normalizeDifficulty(obj.optString("difficulty", "medium")));
                     values.put("is_hidden", obj.optInt("is_hidden", 0));
 
                     db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
@@ -109,10 +113,26 @@ public class QuestionRepository {
             };
             q.correctIndex = 0;
             q.explanation = "Dữ liệu mẫu / Sample explanation";
+            q.difficulty = "medium";
             q.isHidden = false;
             list.add(q);
         }
         return list;
+    }
+
+    public List<Question> getQuestionsByGradeAndDifficulty(int grade, String difficulty) {
+        List<Question> allByGrade = getQuestionsByGrade(grade);
+        if (difficulty == null || difficulty.equalsIgnoreCase("all")) {
+            return allByGrade;
+        }
+        String target = Question.normalizeDifficulty(difficulty);
+        List<Question> filtered = new ArrayList<>();
+        for (Question q : allByGrade) {
+            if (target.equals(Question.normalizeDifficulty(q.difficulty))) {
+                filtered.add(q);
+            }
+        }
+        return filtered;
     }
 
     // --- Admin Methods ---
@@ -229,6 +249,7 @@ public class QuestionRepository {
                     }
                     values.put("correct_index", obj.has("correctIndex") ? obj.optInt("correctIndex") : obj.optInt("correct_index"));
                     values.put("explanation", obj.has("explanation") ? obj.optString("explanation") : obj.optString("explanation_vi"));
+                    values.put("difficulty", Question.normalizeDifficulty(obj.optString("difficulty", "medium")));
                     values.put("is_hidden", obj.optInt("is_hidden", 0));
 
                     db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_REPLACE);
@@ -268,6 +289,7 @@ public class QuestionRepository {
                 obj.put("options", optArray);
                 obj.put("correctIndex", q.correctIndex);
                 obj.put("explanation", q.explanation);
+                obj.put("difficulty", Question.normalizeDifficulty(q.difficulty));
                 obj.put("is_hidden", q.isHidden ? 1 : 0);
                 jsonArray.put(obj);
             }
@@ -304,6 +326,8 @@ public class QuestionRepository {
         }
         q.correctIndex = cursor.getInt(cursor.getColumnIndexOrThrow("correct_index"));
         q.explanation = cursor.getString(cursor.getColumnIndexOrThrow("explanation"));
+        int diffIdx = cursor.getColumnIndex("difficulty");
+        q.difficulty = diffIdx >= 0 ? Question.normalizeDifficulty(cursor.getString(diffIdx)) : "medium";
         q.isHidden = cursor.getInt(cursor.getColumnIndexOrThrow("is_hidden")) == 1;
         return q;
     }
@@ -322,6 +346,7 @@ public class QuestionRepository {
         }
         values.put("correct_index", q.correctIndex);
         values.put("explanation", q.explanation);
+        values.put("difficulty", Question.normalizeDifficulty(q.difficulty));
         values.put("is_hidden", q.isHidden ? 1 : 0);
         return values;
     }

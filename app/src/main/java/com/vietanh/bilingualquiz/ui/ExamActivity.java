@@ -1,3 +1,4 @@
+
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
@@ -20,14 +21,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
+import com.vietanh.bilingualquiz.data.ActiveExamSession;
 import com.vietanh.bilingualquiz.data.ExamEngine;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
-import com.vietanh.bilingualquiz.data.QuizDbHelper;
-import com.vietanh.bilingualquiz.model.ExamAnswer;
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.model.TestConfig;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -36,15 +35,8 @@ public class ExamActivity extends Activity {
     private static final int FLAG_COLOR = Color.rgb(217, 119, 6);
 
     private boolean vi;
-    private TestConfig config;
-    private List<Question> questions;
-    private int[] selectedAnswers;
-    private boolean[] flagged;
-    private int currentIndex = 0;
-
-    private long endTimeMillis;
-    private CountDownTimer timer;
-    private boolean isSubmitted = false;
+    private ActiveExamSession session;
+    private CountDownTimer uiTimer;
 
     private TextView timerText;
     private TextView progressText;
@@ -59,24 +51,29 @@ public class ExamActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
-        config = (TestConfig) getIntent().getSerializableExtra("config");
-        if (config == null) {
-            config = new TestConfig(8, 5, 5, "all");
+
+        session = ActiveExamSession.getCurrent();
+        if (session == null) {
+            TestConfig config = (TestConfig) getIntent().getSerializableExtra("config");
+            if (config == null) {
+                config = new TestConfig(8, 5, 5, "all");
+            }
+            List<Question> pool = new QuestionRepository(this)
+                    .getQuestionsByGradeAndDifficulty(config.grade, config.difficulty);
+            List<Question> generated = ExamEngine.generateExam(pool, config.questionCount);
+            if (generated.isEmpty()) {
+                Toast.makeText(this, vi ? "Không có câu hỏi phù hợp để tạo đề."
+                        : "No matching questions available.", Toast.LENGTH_SHORT).show();
+                finish();
+                return;
+            }
+            session = ActiveExamSession.getOrCreate(this, config, generated);
         }
 
-        List<Question> pool = new QuestionRepository(this).getQuestionsForExam(config.grade);
-        questions = ExamEngine.generateExam(pool, config.questionCount);
-        if (questions.isEmpty()) {
-            Toast.makeText(this, vi ? "Không có câu hỏi để tạo đề." : "No questions available.",
-                    Toast.LENGTH_SHORT).show();
-            finish();
+        if (session.isSubmitted) {
+            openResultScreen();
             return;
         }
-
-        selectedAnswers = new int[questions.size()];
-        Arrays.fill(selectedAnswers, -1);
-        flagged = new boolean[questions.size()];
-        endTimeMillis = System.currentTimeMillis() + config.durationMinutes * 60_000L;
 
         buildLayout();
         renderQuestion();
@@ -85,21 +82,26 @@ public class ExamActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (isSubmitted) return;
-        long remaining = endTimeMillis - System.currentTimeMillis();
+        if (session == null) return;
+        if (session.isSubmitted) {
+            openResultScreen();
+            return;
+        }
+        long remaining = session.endTimeMillis - System.currentTimeMillis();
         if (remaining <= 0) {
-            submitExam(true);
+            session.submit(this, true);
+            openResultScreen();
         } else {
-            startTimer(remaining);
+            startUiTimer(remaining);
         }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (timer != null) {
-            timer.cancel();
-            timer = null;
+        if (uiTimer != null) {
+            uiTimer.cancel();
+            uiTimer = null;
         }
     }
 
@@ -110,8 +112,8 @@ public class ExamActivity extends Activity {
                 .setMessage(vi ? "Bài làm hiện tại sẽ không được lưu nếu bạn thoát."
                         : "Your current progress will be lost if you exit.")
                 .setPositiveButton(vi ? "Thoát" : "Exit", (d, w) -> {
-                    isSubmitted = true;
-                    if (timer != null) timer.cancel();
+                    if (uiTimer != null) uiTimer.cancel();
+                    ActiveExamSession.clear();
                     finish();
                 })
                 .setNegativeButton(vi ? "Ở lại" : "Stay", null)
@@ -120,9 +122,8 @@ public class ExamActivity extends Activity {
 
     private void buildLayout() {
         LinearLayout screen = AppUi.screen(this,
-                (vi ? "Thi thử lớp " : "Mock Exam Grade ") + config.grade, false);
+                (vi ? "Thi thử lớp " : "Mock Exam Grade ") + session.config.grade, false);
 
-        // Thanh trạng thái: tiến độ + đồng hồ đếm ngược
         LinearLayout headerCard = AppUi.card(this);
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -135,7 +136,6 @@ public class ExamActivity extends Activity {
         topRow.addView(timerText);
         AppUi.add(headerCard, topRow, 0);
 
-        // Danh sách nút chọn nhanh từng câu
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         paletteRow = new LinearLayout(this);
@@ -144,7 +144,6 @@ public class ExamActivity extends Activity {
         AppUi.add(headerCard, scroll, 12);
         AppUi.add(screen, headerCard, 12);
 
-        // Thẻ câu hỏi
         LinearLayout qCard = AppUi.card(this);
         questionPrompt = AppUi.text(this, "", 19, AppUi.TEXT, true);
         AppUi.add(qCard, questionPrompt, 0);
@@ -154,31 +153,29 @@ public class ExamActivity extends Activity {
         flagButton.setMinHeight(AppUi.dp(this, 40));
         flagButton.setMinimumHeight(AppUi.dp(this, 40));
         flagButton.setOnClickListener(v -> {
-            flagged[currentIndex] = !flagged[currentIndex];
+            session.flagged[session.currentIndex] = !session.flagged[session.currentIndex];
             updateFlagButton();
             refreshPalette();
         });
         AppUi.add(qCard, flagButton, 12);
         AppUi.add(screen, qCard, 16);
 
-        // Danh sách 4 đáp án
         choicesGroup = new RadioGroup(this);
         AppUi.add(screen, choicesGroup, 10);
 
-        // Nút Câu trước / Câu sau
         LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
         prevButton = AppUi.button(this, vi ? "Câu trước" : "Previous", false);
         nextButton = AppUi.button(this, vi ? "Câu sau" : "Next", false);
         prevButton.setOnClickListener(v -> {
-            if (currentIndex > 0) {
-                currentIndex--;
+            if (session.currentIndex > 0) {
+                session.currentIndex--;
                 renderQuestion();
             }
         });
         nextButton.setOnClickListener(v -> {
-            if (currentIndex < questions.size() - 1) {
-                currentIndex++;
+            if (session.currentIndex < session.questions.size() - 1) {
+                session.currentIndex++;
                 renderQuestion();
             }
         });
@@ -192,18 +189,18 @@ public class ExamActivity extends Activity {
         navRow.addView(nextButton, rightP);
         AppUi.add(screen, navRow, 18);
 
-        // Nút Nộp bài
         Button submitBtn = AppUi.button(this, vi ? "Nộp bài" : "Submit Exam", true);
         submitBtn.setOnClickListener(v -> confirmSubmit());
         AppUi.add(screen, submitBtn, 12);
     }
 
     private void renderQuestion() {
-        Question q = questions.get(currentIndex);
+        int idx = session.currentIndex;
+        Question q = session.questions.get(idx);
         int answeredCount = 0;
-        for (int a : selectedAnswers) if (a >= 0) answeredCount++;
+        for (int a : session.selectedAnswers) if (a >= 0) answeredCount++;
 
-        progressText.setText((vi ? "Câu " : "Q ") + (currentIndex + 1) + "/" + questions.size()
+        progressText.setText((vi ? "Câu " : "Q ") + (idx + 1) + "/" + session.questions.size()
                 + "  •  " + (vi ? "Đã làm: " : "Done: ") + answeredCount);
         questionPrompt.setText(vi ? q.questionVi : q.questionEn);
 
@@ -235,31 +232,31 @@ public class ExamActivity extends Activity {
             lp.topMargin = AppUi.dp(this, 8);
             choicesGroup.addView(rb, lp);
 
-            if (selectedAnswers[currentIndex] == optionIdx) {
+            if (session.selectedAnswers[idx] == optionIdx) {
                 rb.setChecked(true);
             }
             rb.setOnClickListener(v -> {
-                if (isSubmitted) return;
-                selectedAnswers[currentIndex] = optionIdx;
+                if (session.isSubmitted) return;
+                session.selectedAnswers[idx] = optionIdx;
                 refreshPalette();
                 int done = 0;
-                for (int a : selectedAnswers) if (a >= 0) done++;
-                progressText.setText((vi ? "Câu " : "Q ") + (currentIndex + 1) + "/" + questions.size()
+                for (int a : session.selectedAnswers) if (a >= 0) done++;
+                progressText.setText((vi ? "Câu " : "Q ") + (idx + 1) + "/" + session.questions.size()
                         + "  •  " + (vi ? "Đã làm: " : "Done: ") + done);
             });
         }
 
-        prevButton.setEnabled(currentIndex > 0);
-        prevButton.setAlpha(currentIndex > 0 ? 1f : 0.45f);
-        nextButton.setEnabled(currentIndex < questions.size() - 1);
-        nextButton.setAlpha(currentIndex < questions.size() - 1 ? 1f : 0.45f);
+        prevButton.setEnabled(idx > 0);
+        prevButton.setAlpha(idx > 0 ? 1f : 0.45f);
+        nextButton.setEnabled(idx < session.questions.size() - 1);
+        nextButton.setAlpha(idx < session.questions.size() - 1 ? 1f : 0.45f);
 
         updateFlagButton();
         refreshPalette();
     }
 
     private void updateFlagButton() {
-        if (flagged[currentIndex]) {
+        if (session.flagged[session.currentIndex]) {
             flagButton.setText(vi ? "★ Đã đánh dấu xem lại" : "★ Marked for review");
             flagButton.setTextColor(FLAG_COLOR);
         } else {
@@ -270,7 +267,7 @@ public class ExamActivity extends Activity {
 
     private void refreshPalette() {
         paletteRow.removeAllViews();
-        for (int i = 0; i < questions.size(); i++) {
+        for (int i = 0; i < session.questions.size(); i++) {
             final int idx = i;
             Button dot = new Button(this);
             dot.setText(String.valueOf(i + 1));
@@ -280,13 +277,13 @@ public class ExamActivity extends Activity {
 
             int bgColor;
             int txtColor;
-            if (i == currentIndex) {
+            if (i == session.currentIndex) {
                 bgColor = AppUi.BLUE;
                 txtColor = Color.WHITE;
-            } else if (flagged[i]) {
+            } else if (session.flagged[i]) {
                 bgColor = FLAG_COLOR;
                 txtColor = Color.WHITE;
-            } else if (selectedAnswers[i] >= 0) {
+            } else if (session.selectedAnswers[i] >= 0) {
                 bgColor = AppUi.GREEN;
                 txtColor = Color.WHITE;
             } else {
@@ -296,7 +293,7 @@ public class ExamActivity extends Activity {
             dot.setTextColor(txtColor);
             dot.setBackground(AppUi.background(this, bgColor, 10));
             dot.setOnClickListener(v -> {
-                currentIndex = idx;
+                session.currentIndex = idx;
                 renderQuestion();
             });
 
@@ -307,30 +304,35 @@ public class ExamActivity extends Activity {
         }
     }
 
-    private void startTimer(long millis) {
-        if (timer != null) timer.cancel();
-        timer = new CountDownTimer(millis, 1000) {
+    private void startUiTimer(long millis) {
+        if (uiTimer != null) uiTimer.cancel();
+        uiTimer = new CountDownTimer(millis, 500) {
             @Override
             public void onTick(long msLeft) {
-                long totalSec = msLeft / 1000;
+                if (session.isSubmitted) {
+                    cancel();
+                    openResultScreen();
+                    return;
+                }
+                long totalSec = (msLeft + 999) / 1000;
                 long min = totalSec / 60;
                 long sec = totalSec % 60;
                 timerText.setText(String.format(Locale.US, "%02d:%02d", min, sec));
-                // Cảnh báo đỏ khi còn dưới 60 giây
                 timerText.setTextColor(totalSec <= 60 ? WARNING_COLOR : AppUi.BLUE);
             }
 
             @Override
             public void onFinish() {
                 timerText.setText("00:00");
-                submitExam(true);
+                session.submit(ExamActivity.this, true);
+                openResultScreen();
             }
         }.start();
     }
 
     private void confirmSubmit() {
         int unanswered = 0;
-        for (int a : selectedAnswers) if (a < 0) unanswered++;
+        for (int a : session.selectedAnswers) if (a < 0) unanswered++;
         String msg = unanswered > 0
                 ? (vi ? ("Bạn còn " + unanswered + " câu chưa trả lời. Vẫn nộp bài?")
                    : ("You have " + unanswered + " unanswered questions. Submit anyway?"))
@@ -339,48 +341,46 @@ public class ExamActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(vi ? "Nộp bài" : "Submit Exam")
                 .setMessage(msg)
-                .setPositiveButton(vi ? "Nộp bài" : "Submit", (d, w) -> submitExam(false))
+                .setPositiveButton(vi ? "Nộp bài" : "Submit", (d, w) -> {
+                    session.submit(this, false);
+                    openResultScreen();
+                })
                 .setNegativeButton(vi ? "Hủy" : "Cancel", null)
                 .show();
     }
 
-    private void submitExam(boolean autoSubmitted) {
-        if (isSubmitted) return;
-        isSubmitted = true;
-        if (timer != null) {
-            timer.cancel();
-            timer = null;
+    private void openResultScreen() {
+        if (uiTimer != null) {
+            uiTimer.cancel();
+            uiTimer = null;
+        }
+        if (session == null || session.savedResult == null) {
+            finish();
+            return;
         }
 
-        ExamEngine.ExamResult result = ExamEngine.gradeExam(questions, selectedAnswers, vi);
-
-        long attemptId;
-        try (QuizDbHelper db = new QuizDbHelper(this)) {
-            attemptId = db.saveAttempt(config.grade, result.correctCount, result.total);
-            for (ExamAnswer ans : result.answers) {
-                db.saveExamAnswer(attemptId, ans);
-                if (!ans.isCorrect) {
-                    db.saveWrongQuestion(ans.questionId, config.grade,
-                            ans.questionVi, ans.questionEn, ans.correctAnswer);
-                }
-            }
-        }
-
-        if (autoSubmitted) {
+        if (session.autoSubmitted) {
             Toast.makeText(this, vi ? "Hết giờ! Hệ thống đã tự động nộp bài."
                     : "Time is up! Your exam was submitted automatically.", Toast.LENGTH_LONG).show();
         }
 
+        ExamEngine.ExamResult result = session.savedResult;
+        int grade = session.config.grade;
+        long attemptId = session.savedAttemptId;
+        boolean auto = session.autoSubmitted;
+
+        ActiveExamSession.clear();
+
         Intent intent = new Intent(this, ResultActivity.class);
         intent.putExtra("attemptId", attemptId);
-        intent.putExtra("grade", config.grade);
+        intent.putExtra("grade", grade);
         intent.putExtra("total", result.total);
         intent.putExtra("correct", result.correctCount);
         intent.putExtra("wrong", result.wrongCount);
         intent.putExtra("unanswered", result.unansweredCount);
         intent.putExtra("percentage", result.percentage);
         intent.putExtra("score10", result.scoreOutOf10);
-        intent.putExtra("autoSubmitted", autoSubmitted);
+        intent.putExtra("autoSubmitted", auto);
         startActivity(intent);
         finish();
     }

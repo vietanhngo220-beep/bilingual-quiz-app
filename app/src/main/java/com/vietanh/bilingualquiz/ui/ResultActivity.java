@@ -1,3 +1,4 @@
+
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
@@ -8,6 +9,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
+import com.vietanh.bilingualquiz.MainActivity;
 
 import java.util.Locale;
 
@@ -73,7 +75,19 @@ public class ResultActivity extends Activity {
         AppUi.add(screen, reviewBtn, 20);
 
         Button homeBtn = AppUi.button(this, vi ? "Quay về trang chủ" : "Back to Home", false);
-        homeBtn.setOnClickListener(v -> finish());
+        homeBtn.setOnClickListener(v -> goHome());
         AppUi.add(screen, homeBtn, 12);
+    }
+
+    @Override
+    public void onBackPressed() {
+        goHome();
+    }
+
+    private void goHome() {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 }
