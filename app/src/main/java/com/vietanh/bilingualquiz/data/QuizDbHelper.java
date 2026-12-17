@@ -14,7 +14,7 @@ import java.util.List;
 /** Stores quiz attempts, detailed exam answers, wrong questions, questions, and user answers. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
-    private static final int DATABASE_VERSION = 6;
+    private static final int DATABASE_VERSION = 7;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -50,6 +50,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "option_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
                 "explanation TEXT, " +
+                "difficulty TEXT DEFAULT 'medium', " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -62,21 +63,19 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_vi TEXT");
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_en TEXT");
+            try {
+                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_vi TEXT");
+                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_en TEXT");
+            } catch (Exception ignored) {}
         }
         if (oldVersion < 3) {
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
-            db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
-        }
-        if (oldVersion < 6) {
             try {
-                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
-            } catch (Exception e) {
-                // Column might already exist
-            }
+                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
+                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
+            } catch (Exception ignored) {}
         }
-        // Safe upgrade without dropping existing tables or losing user data
+
+        // Đảm bảo các bảng tồn tại trước khi chạy ALTER TABLE cho bản cũ
         db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, " +
@@ -105,6 +104,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "option_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
                 "explanation TEXT, " +
+                "difficulty TEXT DEFAULT 'medium', " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -112,6 +112,17 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "selected_index INTEGER NOT NULL, " +
                 "is_correct INTEGER NOT NULL, " +
                 "timestamp INTEGER NOT NULL)");
+
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
+            } catch (Exception ignored) {}
+        }
+        if (oldVersion < 7) {
+            try {
+                db.execSQL("ALTER TABLE questions ADD COLUMN difficulty TEXT DEFAULT 'medium'");
+            } catch (Exception ignored) {}
+        }
     }
 
     public long saveAttempt(int grade, int score, int total) {

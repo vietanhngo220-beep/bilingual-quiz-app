@@ -188,7 +188,9 @@ public class AdminExamConfigActivity extends Activity {
         input.setTextColor(AppUi.TEXT);
         int pad = AppUi.dp(this, 12);
         input.setPadding(pad, pad, pad, pad);
-        input.setBackground(AppUi.background(this, Color.rgb(244, 246, 249), 10));
+        android.graphics.drawable.GradientDrawable bg = AppUi.background(this, AppUi.LIGHT_BLUE, 10);
+        bg.setStroke(AppUi.dp(this, 1), AppUi.BORDER);
+        input.setBackground(bg);
         return input;
     }
 

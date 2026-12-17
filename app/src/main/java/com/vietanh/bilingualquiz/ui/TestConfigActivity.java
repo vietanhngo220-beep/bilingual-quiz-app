@@ -11,6 +11,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
+import com.vietanh.bilingualquiz.data.ActiveExamSession;
 import com.vietanh.bilingualquiz.data.ExamConfigStorage;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.model.TestConfig;
@@ -94,11 +95,14 @@ public class TestConfigActivity extends Activity {
         }
         AppUi.add(gradeCard, gradeRow, 10);
 
-        availableQuestions = new QuestionRepository(this).getQuestionsForExam(selectedGrade).size();
+        // Lọc số câu khả dụng theo CẢ lớp và độ khó đang chọn
+        availableQuestions = new QuestionRepository(this)
+                .getQuestionsByGradeAndDifficulty(selectedGrade, selectedDifficulty).size();
+
         TextView availableInfo = AppUi.text(this,
                 (vi ? "Đang chọn: Lớp " : "Selected: Grade ") + selectedGrade
-                        + " • " + (vi ? "Số câu hiện có: " : "Available: ") + availableQuestions,
-                13, AppUi.MUTED, false);
+                        + " • " + (vi ? "Số câu khả dụng: " : "Available: ") + availableQuestions,
+                13, availableQuestions > 0 ? AppUi.MUTED : Color.rgb(180, 50, 40), false);
         AppUi.add(gradeCard, availableInfo, 10);
 
         // Hiển thị trạng thái công khai từ Admin
@@ -179,7 +183,8 @@ public class TestConfigActivity extends Activity {
         AppUi.add(screen, diffCard, 14);
 
         // Nút bắt đầu
-        Button startBtn = AppUi.button(this, vi ? "Bắt đầu làm bài" : "Start Exam", adminConfig.isPublished);
+        boolean canStart = adminConfig.isPublished && availableQuestions > 0;
+        Button startBtn = AppUi.button(this, vi ? "Bắt đầu làm bài" : "Start Exam", canStart);
         startBtn.setOnClickListener(v -> startExam());
         AppUi.add(screen, startBtn, 22);
     }
@@ -191,17 +196,21 @@ public class TestConfigActivity extends Activity {
             return;
         }
         if (availableQuestions == 0) {
-            Toast.makeText(this, vi ? "Chưa có câu hỏi cho lớp này."
-                    : "No questions available for this grade.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, vi ? "Chưa có câu hỏi phù hợp cho lớp và độ khó này."
+                    : "No matching questions available for this grade and difficulty.", Toast.LENGTH_SHORT).show();
             return;
         }
         if (selectedCount > availableQuestions) {
             Toast.makeText(this,
-                    vi ? ("Chỉ có tối đa " + availableQuestions + " câu cho lớp " + selectedGrade)
-                            : ("Only " + availableQuestions + " questions available for grade " + selectedGrade),
+                    vi ? ("Chỉ có tối đa " + availableQuestions + " câu phù hợp cho lớp " + selectedGrade)
+                            : ("Only " + availableQuestions + " matching questions available for grade " + selectedGrade),
                     Toast.LENGTH_LONG).show();
             return;
         }
+
+        // Xóa phiên thi cũ (nếu có) trước khi bắt đầu bài thi mới
+        ActiveExamSession.clear();
+
         TestConfig config = new TestConfig(selectedGrade, selectedCount, selectedMinutes, selectedDifficulty);
         Intent intent = new Intent(this, ExamActivity.class);
         intent.putExtra("config", config);
