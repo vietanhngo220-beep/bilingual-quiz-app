@@ -1,5 +1,6 @@
 package com.vietanh.bilingualquiz.util;
 
+import com.vietanh.bilingualquiz.LanguageSettings;
 import com.vietanh.bilingualquiz.model.Question;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -9,7 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Strict JSON question validator with separated Vietnamese and English options and explanation checks. */
+/** Strict JSON question validator supporting legacy bilingual split without breaking fractions like 1/2 or km/h. */
 public class JsonQuestionValidator {
 
     public static class ValidationResult {
@@ -22,8 +23,17 @@ public class JsonQuestionValidator {
         }
     }
 
-    public static ValidationResult validate(String jsonString) {
-        return validate(jsonString, null);
+    public static String[] splitLegacyBilingual(String raw) {
+        if (raw == null) return new String[]{"", ""};
+        String trimmed = raw.trim();
+        if (trimmed.contains(" / ")) {
+            String[] parts = trimmed.split("\\s+/\\s+", 2);
+            String vi = parts[0].trim();
+            String en = parts.length > 1 ? parts[1].trim() : vi;
+            return new String[]{vi, en};
+        } else {
+            return new String[]{trimmed, trimmed};
+        }
     }
 
     public static ValidationResult validate(String jsonString, Set<Integer> existingDbIds) {
@@ -56,7 +66,7 @@ public class JsonQuestionValidator {
                     } else if (!seenIds.add(id)) {
                         errors.add("Duplicate question id found in JSON: " + id);
                     } else if (existingDbIds != null && existingDbIds.contains(id)) {
-                        errors.add("Question id " + id + " already exists in database.");
+                        errors.add("Trùng ID: câu hỏi có ID " + id + " đã tồn tại trong cơ sở dữ liệu. (Duplicate ID: question with ID " + id + " already exists)");
                     }
                 }
 
@@ -115,8 +125,13 @@ public class JsonQuestionValidator {
                         errors.add("Question (id=" + id + ") must have exactly " + Question.OPTION_COUNT + " options.");
                     } else {
                         for (int j = 0; j < optArr.length(); j++) {
-                            if (optArr.isNull(j) || optArr.optString(j, "").trim().isEmpty()) {
+                            if (optArr.isNull(j)) {
                                 errors.add("Câu ID " + id + ": Đáp án thứ " + (j + 1) + " không được để trống");
+                            } else {
+                                String optVal = optArr.optString(j, "").trim();
+                                if (optVal.isEmpty()) {
+                                    errors.add("Câu ID " + id + ": Đáp án thứ " + (j + 1) + " không được để trống");
+                                }
                             }
                         }
                     }

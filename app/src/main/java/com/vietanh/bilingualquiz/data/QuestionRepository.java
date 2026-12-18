@@ -35,6 +35,14 @@ public class QuestionRepository {
 
     public void seedAssetsIfNeeded() {
         SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        // If table already has data, ensure flag is true
+        if (dbHelper.getTotalQuestionCount() > 0) {
+            if (!prefs.getBoolean(SEEDED_KEY, false)) {
+                prefs.edit().putBoolean(SEEDED_KEY, true).apply();
+            }
+            return;
+        }
+
         boolean seeded = prefs.getBoolean(SEEDED_KEY, false);
         if (!seeded) {
             try {
@@ -83,7 +91,7 @@ public class QuestionRepository {
                 list.add(cursorToQuestion(cursor));
             }
         }
-        return list; // Return empty list if no questions available (no dummy generation)
+        return list;
     }
 
     // --- Admin Methods ---
@@ -262,15 +270,9 @@ public class QuestionRepository {
                 }
             } else if (optArr != null) {
                 for (int j = 0; j < Math.min(optArr.length(), Question.OPTION_COUNT); j++) {
-                    String opt = optArr.optString(j, "");
-                    if (opt.contains("/")) {
-                        String[] parts = opt.split("\\s*/\\s*", 2);
-                        optionsVi[j] = parts[0].trim();
-                        optionsEn[j] = parts.length > 1 ? parts[1].trim() : parts[0].trim();
-                    } else {
-                        optionsVi[j] = opt;
-                        optionsEn[j] = opt;
-                    }
+                    String[] split = JsonQuestionValidator.splitLegacyBilingual(optArr.optString(j, ""));
+                    optionsVi[j] = split[0];
+                    optionsEn[j] = split[1];
                 }
             }
 
@@ -281,14 +283,9 @@ public class QuestionRepository {
             String expSingle = JsonQuestionValidator.getField(obj, "explanation");
 
             if (!expSingle.isEmpty() && expVi.isEmpty() && expEn.isEmpty()) {
-                if (expSingle.contains("/")) {
-                    String[] parts = expSingle.split("\\s*/\\s*", 2);
-                    expVi = parts[0].trim();
-                    expEn = parts.length > 1 ? parts[1].trim() : parts[0].trim();
-                } else {
-                    expVi = expSingle;
-                    expEn = expSingle;
-                }
+                String[] expSplit = JsonQuestionValidator.splitLegacyBilingual(expSingle);
+                expVi = expSplit[0];
+                expEn = expSplit[1];
             }
             if (expVi.isEmpty()) expVi = "Giải thích / Explanation";
             if (expEn.isEmpty()) expEn = expVi;
@@ -338,19 +335,19 @@ public class QuestionRepository {
         q.optionsVi = new String[Question.OPTION_COUNT];
         q.optionsEn = new String[Question.OPTION_COUNT];
         for (int j = 0; j < Question.OPTION_COUNT; j++) {
-            // Support both new separate option_vi_X/option_en_X columns and legacy option_X columns
             try {
                 q.optionsVi[j] = cursor.getString(cursor.getColumnIndexOrThrow("option_vi_" + j));
                 q.optionsEn[j] = cursor.getString(cursor.getColumnIndexOrThrow("option_en_" + j));
             } catch (Exception e) {
-                String legacyOpt = cursor.getString(cursor.getColumnIndexOrThrow("option_" + j));
-                if (legacyOpt != null && legacyOpt.contains("/")) {
-                    String[] parts = legacyOpt.split("\\s*/\\s*", 2);
-                    q.optionsVi[j] = parts[0].trim();
-                    q.optionsEn[j] = parts.length > 1 ? parts[1].trim() : parts[0].trim();
-                } else {
-                    q.optionsVi[j] = legacyOpt != null ? legacyOpt : "";
-                    q.optionsEn[j] = legacyOpt != null ? legacyOpt : "";
+                // Fallback for legacy option columns
+                try {
+                    String legacyOpt = cursor.getString(cursor.getColumnIndexOrThrow("option_" + j));
+                    String[] split = JsonQuestionValidator.splitLegacyBilingual(legacyOpt);
+                    q.optionsVi[j] = split[0];
+                    q.optionsEn[j] = split[1];
+                } catch (Exception ignored) {
+                    q.optionsVi[j] = "";
+                    q.optionsEn[j] = "";
                 }
             }
         }
@@ -360,14 +357,14 @@ public class QuestionRepository {
             q.explanationVi = cursor.getString(cursor.getColumnIndexOrThrow("explanation_vi"));
             q.explanationEn = cursor.getString(cursor.getColumnIndexOrThrow("explanation_en"));
         } catch (Exception e) {
-            String legacyExp = cursor.getString(cursor.getColumnIndexOrThrow("explanation"));
-            if (legacyExp != null && legacyExp.contains("/")) {
-                String[] parts = legacyExp.split("\\s*/\\s*", 2);
-                q.explanationVi = parts[0].trim();
-                q.explanationEn = parts.length > 1 ? parts[1].trim() : parts[0].trim();
-            } else {
-                q.explanationVi = legacyExp != null ? legacyExp : "";
-                q.explanationEn = legacyExp != null ? legacyExp : "";
+            try {
+                String legacyExp = cursor.getString(cursor.getColumnIndexOrThrow("explanation"));
+                String[] split = JsonQuestionValidator.splitLegacyBilingual(legacyExp);
+                q.explanationVi = split[0];
+                q.explanationEn = split[1];
+            } catch (Exception ignored) {
+                q.explanationVi = "";
+                q.explanationEn = "";
             }
         }
 

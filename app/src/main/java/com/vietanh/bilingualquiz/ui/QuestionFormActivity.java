@@ -21,7 +21,6 @@ public class QuestionFormActivity extends Activity {
 
     private EditText idInput, gradeInput, subjectInput, qViInput, qEnInput;
     private EditText optVi1, optVi2, optVi3, optVi4;
-
     private EditText optEn1, optEn2, optEn3, optEn4;
     private EditText correctIndexInput, expViInput, expEnInput;
     private CheckBox hiddenCheck;
@@ -46,16 +45,16 @@ public class QuestionFormActivity extends Activity {
         qEnInput = addField(screen, vi ? "Nội dung câu hỏi (EN):" : "Question (EN):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 
         AppUi.add(screen, AppUi.text(this, vi ? "4 Lựa chọn Tiếng Việt (A, B, C, D):" : "4 Vietnamese Options (A, B, C, D):", 15, AppUi.BLUE, true), 12);
-        optVi1 = addField(screen, "Option A (VI):", InputType.TYPE_CLASS_TEXT);
-        optVi2 = addField(screen, "Option B (VI):", InputType.TYPE_CLASS_TEXT);
-        optVi3 = addField(screen, "Option C (VI):", InputType.TYPE_CLASS_TEXT);
-        optVi4 = addField(screen, "Option D (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi1 = addField(screen, vi ? "Đáp án A (VI):" : "Option A (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi2 = addField(screen, vi ? "Đáp án B (VI):" : "Option B (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi3 = addField(screen, vi ? "Đáp án C (VI):" : "Option C (VI):", InputType.TYPE_CLASS_TEXT);
+        optVi4 = addField(screen, vi ? "Đáp án D (VI):" : "Option D (VI):", InputType.TYPE_CLASS_TEXT);
 
         AppUi.add(screen, AppUi.text(this, vi ? "4 Lựa chọn Tiếng Anh (A, B, C, D):" : "4 English Options (A, B, C, D):", 15, AppUi.BLUE, true), 12);
-        optEn1 = addField(screen, "Option A (EN):", InputType.TYPE_CLASS_TEXT);
-        optEn2 = addField(screen, "Option B (EN):", InputType.TYPE_CLASS_TEXT);
-        optEn3 = addField(screen, "Option C (EN):", InputType.TYPE_CLASS_TEXT);
-        optEn4 = addField(screen, "Option D (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn1 = addField(screen, vi ? "Đáp án A (EN):" : "Option A (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn2 = addField(screen, vi ? "Đáp án B (EN):" : "Option B (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn3 = addField(screen, vi ? "Đáp án C (EN):" : "Option C (EN):", InputType.TYPE_CLASS_TEXT);
+        optEn4 = addField(screen, vi ? "Đáp án D (EN):" : "Option D (EN):", InputType.TYPE_CLASS_TEXT);
 
         correctIndexInput = addField(screen, vi ? "Đáp án đúng (Index 0, 1, 2 hoặc 3):" : "Correct Index (0, 1, 2 or 3):", InputType.TYPE_CLASS_NUMBER);
         expViInput = addField(screen, vi ? "Giải thích (VI):" : "Explanation (VI):", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
