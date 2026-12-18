@@ -5,16 +5,17 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
 
 import com.vietanh.bilingualquiz.model.ExamAnswer;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Stores quiz attempts, detailed exam answers, wrong questions, questions, and user answers. */
+/** Stores quiz attempts, exam answers, wrong questions, questions, and user answers (unified v8). */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "bilingual_quiz.db";
-    private static final int DATABASE_VERSION = 7;
+    private static final int DATABASE_VERSION = 8;
 
     public QuizDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -44,12 +45,10 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "subject TEXT, " +
                 "question_vi TEXT NOT NULL, " +
                 "question_en TEXT, " +
-                "option_0 TEXT, " +
-                "option_1 TEXT, " +
-                "option_2 TEXT, " +
-                "option_3 TEXT, " +
+                "option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, " +
+                "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT, " +
+                "explanation_vi TEXT, explanation_en TEXT, " +
                 "difficulty TEXT DEFAULT 'medium', " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE user_answers (" +
@@ -62,67 +61,82 @@ public class QuizDbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        if (oldVersion < 2) {
-            try {
-                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_vi TEXT");
-                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN correct_answer_en TEXT");
-            } catch (Exception ignored) {}
-        }
-        if (oldVersion < 3) {
-            try {
-                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_vi TEXT");
-                db.execSQL("ALTER TABLE wrong_questions ADD COLUMN explanation_en TEXT");
-            } catch (Exception ignored) {}
-        }
+        db.beginTransaction();
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, " +
+                    "created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, " +
+                    "grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, " +
+                    "correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, " +
+                    "explanation_vi TEXT, explanation_en TEXT, " +
+                    "created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS exam_answers (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
+                    "question_vi TEXT, question_en TEXT, " +
+                    "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
+                    "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS questions (" +
+                    "id INTEGER PRIMARY KEY, " +
+                    "grade INTEGER NOT NULL, " +
+                    "subject TEXT, " +
+                    "question_vi TEXT NOT NULL, " +
+                    "question_en TEXT, " +
+                    "option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, " +
+                    "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
+                    "correct_index INTEGER NOT NULL, " +
+                    "explanation_vi TEXT, explanation_en TEXT, " +
+                    "difficulty TEXT DEFAULT 'medium', " +
+                    "is_hidden INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "question_id INTEGER NOT NULL, " +
+                    "selected_index INTEGER NOT NULL, " +
+                    "is_correct INTEGER NOT NULL, " +
+                    "timestamp INTEGER NOT NULL)");
 
-        // Đảm bảo các bảng tồn tại trước khi chạy ALTER TABLE cho bản cũ
-        db.execSQL("CREATE TABLE IF NOT EXISTS attempts (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, " +
-                "created_at INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS wrong_questions (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, " +
-                "grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, " +
-                "correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, " +
-                "explanation_vi TEXT, explanation_en TEXT, " +
-                "created_at INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS exam_answers (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, " +
-                "question_vi TEXT, question_en TEXT, " +
-                "selected_answer TEXT, correct_answer TEXT, explanation TEXT, " +
-                "is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS questions (" +
-                "id INTEGER PRIMARY KEY, " +
-                "grade INTEGER NOT NULL, " +
-                "subject TEXT, " +
-                "question_vi TEXT NOT NULL, " +
-                "question_en TEXT, " +
-                "option_0 TEXT, " +
-                "option_1 TEXT, " +
-                "option_2 TEXT, " +
-                "option_3 TEXT, " +
-                "correct_index INTEGER NOT NULL, " +
-                "explanation TEXT, " +
-                "difficulty TEXT DEFAULT 'medium', " +
-                "is_hidden INTEGER DEFAULT 0)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS user_answers (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "question_id INTEGER NOT NULL, " +
-                "selected_index INTEGER NOT NULL, " +
-                "is_correct INTEGER NOT NULL, " +
-                "timestamp INTEGER NOT NULL)");
-
-        if (oldVersion < 6) {
-            try {
-                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
-            } catch (Exception ignored) {}
-        }
-        if (oldVersion < 7) {
-            try {
+            String[] textCols = {
+                    "option_vi_0", "option_vi_1", "option_vi_2", "option_vi_3",
+                    "option_en_0", "option_en_1", "option_en_2", "option_en_3",
+                    "explanation_vi", "explanation_en"
+            };
+            for (String col : textCols) {
+                if (!hasColumn(db, "questions", col)) {
+                    db.execSQL("ALTER TABLE questions ADD COLUMN " + col + " TEXT");
+                }
+            }
+            if (!hasColumn(db, "questions", "difficulty")) {
                 db.execSQL("ALTER TABLE questions ADD COLUMN difficulty TEXT DEFAULT 'medium'");
-            } catch (Exception ignored) {}
+            }
+            if (!hasColumn(db, "questions", "is_hidden")) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN is_hidden INTEGER DEFAULT 0");
+            }
+
+            db.setTransactionSuccessful();
+        } catch (Exception e) {
+            Log.e("QuizDbHelper", "Error during migration", e);
+        } finally {
+            db.endTransaction();
         }
+    }
+
+    public static boolean hasColumn(SQLiteDatabase db, String tableName, String columnName) {
+        boolean exists = false;
+        try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + tableName + ")", null)) {
+            int nameIdx = cursor.getColumnIndex("name");
+            if (nameIdx != -1) {
+                while (cursor.moveToNext()) {
+                    if (columnName.equalsIgnoreCase(cursor.getString(nameIdx))) {
+                        exists = true;
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return exists;
     }
 
     public long saveAttempt(int grade, int score, int total) {

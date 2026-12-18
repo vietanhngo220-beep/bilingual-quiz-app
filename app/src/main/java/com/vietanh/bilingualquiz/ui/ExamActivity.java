@@ -210,7 +210,7 @@ public class ExamActivity extends Activity {
         int[][] states = new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}};
         ColorStateList tint = new ColorStateList(states, new int[]{AppUi.BLUE, AppUi.MUTED});
 
-        for (int i = 0; i < q.options.length; i++) {
+        for (int i = 0; i < Question.OPTION_COUNT; i++) {
             final int optionIdx = i;
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());

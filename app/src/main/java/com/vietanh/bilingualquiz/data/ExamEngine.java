@@ -62,9 +62,9 @@ public class ExamEngine {
                     ? selectedIndices[i] : -1;
 
             String correctText = q.getCorrectAnswer(vietnamese);
-            String explanationText = q.explanation != null ? q.explanation : "";
+            String explanationText = q.getExplanation(vietnamese);
 
-            if (chosen < 0 || q.options == null || chosen >= q.options.length) {
+            if (chosen < 0 || chosen >= Question.OPTION_COUNT) {
                 unanswered++;
                 detailList.add(new ExamAnswer(
                         q.id, q.questionVi, q.questionEn,

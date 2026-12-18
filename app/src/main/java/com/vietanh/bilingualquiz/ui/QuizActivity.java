@@ -142,7 +142,7 @@ public class QuizActivity extends Activity {
         };
         ColorStateList radioTint = new ColorStateList(tintStates, new int[]{AppUi.BLUE, AppUi.MUTED});
 
-        for (int i = 0; i < q.options.length; i++) {
+        for (int i = 0; i < Question.OPTION_COUNT; i++) {
             RadioButton choice = new RadioButton(this);
             choice.setId(View.generateViewId());
             choice.setText(q.getOption(i, vietnamese));
