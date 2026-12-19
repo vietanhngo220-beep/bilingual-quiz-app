@@ -2,6 +2,9 @@ package com.vietanh.bilingualquiz;
 
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.view.View;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 
@@ -10,9 +13,13 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.vietanh.bilingualquiz.data.QuestionRepository;
+import com.vietanh.bilingualquiz.data.QuizDbHelper;
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.ui.QuizActivity;
 
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -40,6 +47,24 @@ public class DataAndPracticeTest {
     public void setUp() {
         context = ApplicationProvider.getApplicationContext();
         repository = new QuestionRepository(context);
+    }
+
+    public static Matcher<View> withIndex(final Matcher<View> matcher, final int index) {
+        return new TypeSafeMatcher<View>() {
+            int currentIndex = 0;
+
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("with index: ");
+                description.appendValue(index);
+                matcher.describeTo(description);
+            }
+
+            @Override
+            public boolean matchesSafely(View view) {
+                return matcher.matches(view) && currentIndex++ == index;
+            }
+        };
     }
 
     @Test
@@ -126,19 +151,16 @@ public class DataAndPracticeTest {
         intent.putExtra("grade", 8);
 
         try (ActivityScenario<QuizActivity> scenario = ActivityScenario.launch(intent)) {
-            // Click the first option choice in the RadioGroup
-            onView(allOf(isAssignableFrom(RadioButton.class), withParent(instanceOf(RadioGroup.class))))
+            // Click the first RadioButton choice (index 0)
+            onView(withIndex(allOf(isAssignableFrom(RadioButton.class), isDisplayed()), 0))
                     .perform(click());
 
             // Click submit button ("Nộp đáp án" or "Submit Answer")
-            try {
-                onView(withText("Nộp đáp án")).perform(click());
-            } catch (Exception e) {
-                onView(withText("Submit Answer")).perform(click());
-            }
+            onView(allOf(anyOf(withText("Nộp đáp án"), withText("Submit Answer")), isDisplayed()))
+                    .perform(click());
 
             // Verify explanation header / container is displayed
-            onView(anyOf(withText("GIẢI THÍCH CHI TIẾT"), withText("DETAILED EXPLANATION")))
+            onView(allOf(anyOf(withText("GIẢI THÍCH CHI TIẾT"), withText("DETAILED EXPLANATION")), isDisplayed()))
                     .check(matches(isDisplayed()));
         }
     }
@@ -151,6 +173,211 @@ public class DataAndPracticeTest {
         for (int g = 1; g <= 12; g++) {
             List<Question> list = repository.getQuestionsByGrade(g);
             Assert.assertEquals("Grade " + g + " should have exactly 25 questions", 25, list.size());
+        }
+    }
+
+    // --- DB Migration v9 Instrumented Tests ---
+
+    @Test
+    public void testUpgradeFromV3ToV9() {
+        String dbName = "test_mig_v3.db";
+        context.deleteDatabase(dbName);
+        try {
+            // Create v3 schema with attempts and wrong_questions only
+            SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
+            db.setVersion(3);
+            db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE wrong_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
+            db.execSQL("INSERT INTO attempts (grade, score, total, created_at) VALUES (8, 10, 10, 1000)");
+            db.execSQL("INSERT INTO wrong_questions (question_id, grade, question_vi, created_at) VALUES (1, 8, 'Câu hỏi v3', 1000)");
+            db.close();
+
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+            SQLiteDatabase upgradedDb = helper.getWritableDatabase();
+
+            Assert.assertTrue("attempts table should exist", QuizDbHelper.hasTable(upgradedDb, "attempts"));
+            Assert.assertTrue("wrong_questions table should exist", QuizDbHelper.hasTable(upgradedDb, "wrong_questions"));
+            Assert.assertTrue("exam_answers table should exist", QuizDbHelper.hasTable(upgradedDb, "exam_answers"));
+            Assert.assertTrue("user_answers table should exist", QuizDbHelper.hasTable(upgradedDb, "user_answers"));
+            Assert.assertTrue("questions table should exist", QuizDbHelper.hasTable(upgradedDb, "questions"));
+            Assert.assertTrue("db_meta table should exist", QuizDbHelper.hasTable(upgradedDb, "db_meta"));
+
+            Assert.assertEquals("Old attempt records must be intact", 1, helper.getAttemptCount());
+
+            String seededVal = QuizDbHelper.getMeta(upgradedDb, "assets_seeded");
+            Assert.assertNotEquals("assets_seeded in db_meta must NOT be forced to '1' for v3 migration", "1", seededVal);
+
+            upgradedDb.close();
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromV6ToV9() {
+        String dbName = "test_mig_v6.db";
+        context.deleteDatabase(dbName);
+        try {
+            SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
+            db.setVersion(6);
+            db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE wrong_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE questions (id INTEGER PRIMARY KEY, grade INTEGER NOT NULL, subject TEXT, question_vi TEXT NOT NULL, question_en TEXT, option_0 TEXT, option_1 TEXT, option_2 TEXT, option_3 TEXT, correct_index INTEGER NOT NULL, explanation TEXT, is_hidden INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE user_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, selected_index INTEGER NOT NULL, is_correct INTEGER NOT NULL, timestamp INTEGER NOT NULL)");
+
+            for (int g = 1; g <= 12; g++) {
+                db.execSQL("INSERT INTO questions (id, grade, subject, question_vi, question_en, option_0, option_1, option_2, option_3, correct_index, explanation, is_hidden) VALUES ("
+                        + g + ", " + g + ", 'Subject " + g + "', 'Câu hỏi " + g + "', 'Question " + g + "', "
+                        + "'1/2 / half', '2 / 2', '3 / 3', '4 / 4', 0, "
+                        + "'1/2 bằng 0.5 / 1/2 equals 0.5', 0)");
+            }
+            db.close();
+
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+            SQLiteDatabase upgradedDb = helper.getWritableDatabase();
+
+            Assert.assertEquals(12, helper.getAllQuestionRowCount());
+
+            QuestionRepository repo = new QuestionRepository(context, helper);
+            List<Question> qList = repo.getAllQuestions(0);
+            Assert.assertEquals(12, qList.size());
+
+            for (Question q : qList) {
+                Assert.assertNotNull(q.questionVi);
+                Assert.assertFalse(q.questionVi.trim().isEmpty());
+                Assert.assertNotNull(q.questionEn);
+                Assert.assertFalse(q.questionEn.trim().isEmpty());
+
+                for (int j = 0; j < Question.OPTION_COUNT; j++) {
+                    Assert.assertNotNull(q.optionsVi[j]);
+                    Assert.assertFalse(q.optionsVi[j].trim().isEmpty());
+                    Assert.assertNotNull(q.optionsEn[j]);
+                    Assert.assertFalse(q.optionsEn[j].trim().isEmpty());
+                }
+
+                Assert.assertNotNull(q.explanationVi);
+                Assert.assertFalse(q.explanationVi.trim().isEmpty());
+                Assert.assertNotNull(q.explanationEn);
+                Assert.assertFalse(q.explanationEn.trim().isEmpty());
+            }
+
+            Question q1 = qList.get(0);
+            Assert.assertEquals("1/2", q1.optionsVi[0]);
+            Assert.assertEquals("half", q1.optionsEn[0]);
+            Assert.assertEquals("1/2 bằng 0.5", q1.explanationVi);
+            Assert.assertEquals("1/2 equals 0.5", q1.explanationEn);
+
+            Assert.assertEquals("assets_seeded should be 1", "1", QuizDbHelper.getMeta(upgradedDb, "assets_seeded"));
+
+            upgradedDb.close();
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromV7MinhToV9() {
+        String dbName = "test_mig_v7_minh.db";
+        context.deleteDatabase(dbName);
+        try {
+            SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
+            db.setVersion(7);
+            db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE wrong_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE questions (id INTEGER PRIMARY KEY, grade INTEGER NOT NULL, subject TEXT, question_vi TEXT NOT NULL, question_en TEXT, option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, correct_index INTEGER NOT NULL, explanation_vi TEXT, explanation_en TEXT, is_hidden INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE user_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, selected_index INTEGER NOT NULL, is_correct INTEGER NOT NULL, timestamp INTEGER NOT NULL)");
+
+            for (int id = 2; id <= 300; id++) {
+                int g = ((id - 1) % 12) + 1;
+                String qVi = (id == 2) ? "Câu 2 đã sửa" : ("Câu " + id);
+                int isHidden = (id == 3) ? 1 : 0;
+                db.execSQL("INSERT INTO questions (id, grade, subject, question_vi, question_en, option_vi_0, option_vi_1, option_vi_2, option_vi_3, option_en_0, option_en_1, option_en_2, option_en_3, correct_index, explanation_vi, explanation_en, is_hidden) VALUES ("
+                        + id + ", " + g + ", 'Subject', '" + qVi + "', 'Question " + id + "', "
+                        + "'A_VI', 'B_VI', 'C_VI', 'D_VI', 'A_EN', 'B_EN', 'C_EN', 'D_EN', 0, "
+                        + "'Exp_VI', 'Exp_EN', " + isHidden + ")");
+            }
+            db.close();
+
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+            SQLiteDatabase upgradedDb = helper.getWritableDatabase();
+
+            QuestionRepository repo = new QuestionRepository(context, helper);
+
+            Assert.assertEquals("Row count in questions table must remain 299", 299, helper.getAllQuestionRowCount());
+
+            List<Question> allQ = repo.getAllQuestions(0);
+            Assert.assertEquals(299, allQ.size());
+
+            boolean hasId1 = false;
+            Question q2 = null;
+            Question q3 = null;
+            for (Question q : allQ) {
+                if (q.id == 1) hasId1 = true;
+                if (q.id == 2) q2 = q;
+                if (q.id == 3) q3 = q;
+                Assert.assertNotNull(q.difficulty);
+                Assert.assertTrue("medium".equals(q.difficulty) || "easy".equals(q.difficulty) || "hard".equals(q.difficulty));
+            }
+
+            Assert.assertFalse("Deleted ID 1 must not be resurrected", hasId1);
+            Assert.assertNotNull("Edited Question ID 2 must exist", q2);
+            Assert.assertEquals("Câu 2 đã sửa", q2.questionVi);
+            Assert.assertNotNull("Hidden Question ID 3 must exist", q3);
+            Assert.assertTrue("Question ID 3 must remain hidden", q3.isHidden);
+
+            upgradedDb.close();
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromV8AnToV9() {
+        String dbName = "test_mig_v8_an.db";
+        context.deleteDatabase(dbName);
+        try {
+            SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
+            db.setVersion(8);
+            db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE wrong_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE exam_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, question_vi TEXT, question_en TEXT, selected_answer TEXT, correct_answer TEXT, explanation TEXT, is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE user_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, selected_index INTEGER NOT NULL, is_correct INTEGER NOT NULL, timestamp INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE questions (id INTEGER PRIMARY KEY, grade INTEGER NOT NULL, subject TEXT, question_vi TEXT NOT NULL, question_en TEXT, option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, correct_index INTEGER NOT NULL, explanation_vi TEXT, explanation_en TEXT, difficulty TEXT DEFAULT 'medium', is_hidden INTEGER DEFAULT 0)");
+
+            db.execSQL("INSERT INTO questions (id, grade, subject, question_vi, question_en, option_vi_0, option_vi_1, option_vi_2, option_vi_3, option_en_0, option_en_1, option_en_2, option_en_3, correct_index, explanation_vi, explanation_en, difficulty, is_hidden) VALUES "
+                    + "(1, 8, 'Math', 'Câu 1 Khó', 'Q1 Hard', 'A', 'B', 'C', 'D', 'A_EN', 'B_EN', 'C_EN', 'D_EN', 0, 'Exp_VI', 'Exp_EN', 'hard', 0)");
+            db.execSQL("INSERT INTO questions (id, grade, subject, question_vi, question_en, option_vi_0, option_vi_1, option_vi_2, option_vi_3, option_en_0, option_en_1, option_en_2, option_en_3, correct_index, explanation_vi, explanation_en, difficulty, is_hidden) VALUES "
+                    + "(2, 8, 'Math', 'Câu 2 Dễ', 'Q2 Easy', 'A', 'B', 'C', 'D', 'A_EN', 'B_EN', 'C_EN', 'D_EN', 1, 'Exp_VI', 'Exp_EN', 'easy', 0)");
+
+            db.execSQL("INSERT INTO exam_answers (attempt_id, question_id, question_vi, question_en, selected_answer, correct_answer, explanation, is_correct, is_unanswered) VALUES "
+                    + "(100, 1, 'Câu 1 Khó', 'Q1 Hard', 'A', 'A', 'Exp_VI', 1, 0)");
+            db.close();
+
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+            QuestionRepository repo = new QuestionRepository(context, helper);
+
+            Assert.assertEquals(2, helper.getAllQuestionRowCount());
+
+            List<Question> list = repo.getAllQuestions(0);
+            Assert.assertEquals(2, list.size());
+
+            Question q1 = list.get(0);
+            Question q2 = list.get(1);
+
+            Assert.assertEquals("hard", q1.difficulty);
+            Assert.assertEquals("easy", q2.difficulty);
+
+            Cursor examCursor = helper.getExamAnswers(100);
+            Assert.assertNotNull(examCursor);
+            Assert.assertEquals(1, examCursor.getCount());
+            examCursor.close();
+
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
         }
     }
 }

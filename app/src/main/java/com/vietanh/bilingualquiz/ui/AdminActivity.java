@@ -11,7 +11,6 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
@@ -30,9 +29,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 public class AdminActivity extends Activity {
     private static final String PREF_NAME = "admin_prefs";
@@ -47,8 +45,11 @@ public class AdminActivity extends Activity {
     private EditText searchInput;
     private final int currentGradeFilter = 0; // 0 = All
 
-    // Expandable state tracking using Set<Integer>
-    private final Set<Integer> expandedGrades = new HashSet<>();
+    // RAM Cache of questions
+    private List<Question> cachedQuestions = new ArrayList<>();
+
+    // Expandable state for Grades 1 to 12
+    private final boolean[] isExpanded = new boolean[13];
     private String lastQuery = "";
 
     @Override
@@ -94,7 +95,6 @@ public class AdminActivity extends Activity {
 
     private void setupAdminUi() {
         boolean vi = LanguageSettings.isVietnamese(this);
-        setContentView(new View(this)); // reset view root
         LinearLayout screenRoot = AppUi.screen(this, vi ? "Quản lý câu hỏi (Admin)" : "Question Management (Admin)", true);
 
         // Header toolbar with VI / EN language toggle button
@@ -110,21 +110,21 @@ public class AdminActivity extends Activity {
         langToggle.setOnClickListener(v -> {
             boolean currentVi = LanguageSettings.isVietnamese(this);
             LanguageSettings.setVietnamese(this, !currentVi);
-            // Re-setup UI with new language while preserving search query
             setupAdminUi();
         });
         headerBar.addView(langToggle);
         AppUi.add(screenRoot, headerBar, 0);
 
-        // Placeholder navigation buttons for Members B & C
+        // Navigation buttons for Members B & C
         LinearLayout navPlaceholders = new LinearLayout(this);
         navPlaceholders.setOrientation(LinearLayout.HORIZONTAL);
         Button mockConfigBtn = AppUi.button(this, vi ? "Cấu hình thi thử" : "Mock Exam Config", false);
         mockConfigBtn.setTextSize(13);
         mockConfigBtn.setOnClickListener(v -> Toast.makeText(this, vi ? "Cấu hình thi thử: Đang phát triển" : "Mock Exam Config: Under development", Toast.LENGTH_SHORT).show());
+
         Button statsDashBtn = AppUi.button(this, vi ? "Dashboard thống kê" : "Stats Dashboard", false);
         statsDashBtn.setTextSize(13);
-        statsDashBtn.setOnClickListener(v -> Toast.makeText(this, vi ? "Dashboard thống kê: Đang phát triển" : "Stats Dashboard: Under development", Toast.LENGTH_SHORT).show());
+        statsDashBtn.setOnClickListener(v -> startActivity(new Intent(this, StatisticsActivity.class)));
 
         LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp1.rightMargin = AppUi.dp(this, 6);
@@ -142,14 +142,14 @@ public class AdminActivity extends Activity {
             Intent intent = new Intent(this, QuestionFormActivity.class);
             startActivity(intent);
         });
-        Button importBtn = AppUi.button(this, vi ? "Import JSON" : "Import", false);
+        Button importBtn = AppUi.button(this, vi ? "Nhập JSON" : "Import JSON", false);
         importBtn.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
             startActivityForResult(intent, REQ_IMPORT_JSON);
         });
-        Button exportBtn = AppUi.button(this, vi ? "Export JSON" : "Export", false);
+        Button exportBtn = AppUi.button(this, vi ? "Xuất JSON" : "Export JSON", false);
         exportBtn.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -184,17 +184,6 @@ public class AdminActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 lastQuery = s.toString();
-                if (lastQuery.trim().isEmpty()) {
-                    // Only collapse when search text is explicitly cleared
-                    expandedGrades.clear();
-                } else {
-                    // Auto-expand grades containing search matches
-                    for (int g = 1; g <= 12; g++) {
-                        if (!repository.searchQuestions(lastQuery, g).isEmpty()) {
-                            expandedGrades.add(g);
-                        }
-                    }
-                }
                 refreshQuestionList();
             }
             @Override public void afterTextChanged(Editable s) {}
@@ -206,6 +195,11 @@ public class AdminActivity extends Activity {
         listContainer.setOrientation(LinearLayout.VERTICAL);
         AppUi.add(screenRoot, listContainer, 16);
 
+        reloadQuestionsAndRefresh();
+    }
+
+    private void reloadQuestionsAndRefresh() {
+        cachedQuestions = repository.getAllQuestions(0);
         refreshQuestionList();
     }
 
@@ -213,20 +207,53 @@ public class AdminActivity extends Activity {
         if (listContainer == null) return;
         listContainer.removeAllViews();
         boolean vi = LanguageSettings.isVietnamese(this);
-        String query = searchInput != null ? searchInput.getText().toString() : "";
+        String query = searchInput != null ? searchInput.getText().toString().trim().toLowerCase() : "";
+
+        // Group cached questions by grade 1..12 in memory
+        List<List<Question>> gradeMap = new ArrayList<>();
+        for (int g = 0; g <= 12; g++) {
+            gradeMap.add(new ArrayList<>());
+        }
+
+        for (Question q : cachedQuestions) {
+            if (q == null) continue;
+            if (currentGradeFilter > 0 && q.grade != currentGradeFilter) continue;
+
+            boolean matches = query.isEmpty()
+                    || String.valueOf(q.id).toLowerCase().contains(query)
+                    || (q.subject != null && q.subject.toLowerCase().contains(query))
+                    || (q.questionVi != null && q.questionVi.toLowerCase().contains(query))
+                    || (q.questionEn != null && q.questionEn.toLowerCase().contains(query));
+
+            if (matches && q.grade >= 1 && q.grade <= 12) {
+                gradeMap.get(q.grade).add(q);
+            }
+        }
+
+        // Auto-expand logic when searching
+        if (!query.isEmpty()) {
+            for (int g = 1; g <= 12; g++) {
+                isExpanded[g] = !gradeMap.get(g).isEmpty();
+            }
+        } else if (!lastQuery.isEmpty()) {
+            // When query is cleared, reset all grades to collapsed
+            for (int g = 1; g <= 12; g++) {
+                isExpanded[g] = false;
+            }
+        }
 
         int totalFound = 0;
         for (int g = 1; g <= 12; g++) {
             if (currentGradeFilter > 0 && currentGradeFilter != g) {
                 continue;
             }
-            List<Question> gradeQuestions = repository.searchQuestions(query, g);
-            if (gradeQuestions.isEmpty() && !query.trim().isEmpty()) {
+            List<Question> gradeQuestions = gradeMap.get(g);
+            if (gradeQuestions.isEmpty() && !query.isEmpty()) {
                 continue; // skip empty grades during search
             }
             totalFound += gradeQuestions.size();
 
-            // Grade Header Card (Expandable / Collapsible)
+            // Grade Header Card
             LinearLayout gradeHeader = AppUi.card(this);
             gradeHeader.setBackground(AppUi.background(this, AppUi.LIGHT_BLUE, 14));
             gradeHeader.setFocusable(true);
@@ -245,7 +272,7 @@ public class AdminActivity extends Activity {
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             headerRow.addView(gradeTitle, tp);
 
-            boolean isExp = expandedGrades.contains(g);
+            boolean isExp = isExpanded[g];
             TextView arrow = AppUi.text(this, isExp ? "▲" : "▼", 14, AppUi.BLUE, true);
             arrow.setFocusable(false);
             arrow.setClickable(false);
@@ -254,17 +281,13 @@ public class AdminActivity extends Activity {
             gradeHeader.addView(headerRow);
             final int gradeIdx = g;
             gradeHeader.setOnClickListener(v -> {
-                if (expandedGrades.contains(gradeIdx)) {
-                    expandedGrades.remove(gradeIdx);
-                } else {
-                    expandedGrades.add(gradeIdx);
-                }
+                isExpanded[gradeIdx] = !isExpanded[gradeIdx];
                 refreshQuestionList();
             });
 
             AppUi.add(listContainer, gradeHeader, 8);
 
-            // If expanded, render question items inside direct LinearLayout container
+            // If expanded, render question items inside direct container
             if (isExp) {
                 LinearLayout gradeQuestionsContainer = new LinearLayout(this);
                 gradeQuestionsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -280,7 +303,9 @@ public class AdminActivity extends Activity {
                         qHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
                         qHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
 
-                        TextView qInfo = AppUi.text(this, "ID: " + q.id + " | " + q.subject, 13, AppUi.BLUE, true);
+                        String qSubjectStr = q.subject != null ? q.subject : "";
+                        String diffStr = getDifficultyLabel(q.difficulty, vi);
+                        TextView qInfo = AppUi.text(this, "ID: " + q.id + " | " + qSubjectStr + " | [" + diffStr + "]", 13, AppUi.BLUE, true);
                         LinearLayout.LayoutParams qip = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
                         qHeaderRow.addView(qInfo, qip);
 
@@ -301,7 +326,7 @@ public class AdminActivity extends Activity {
                                     return true;
                                 } else if (id == 2) {
                                     repository.setQuestionHidden(q.id, !q.isHidden);
-                                    refreshQuestionList();
+                                    reloadQuestionsAndRefresh();
                                     return true;
                                 } else if (id == 3) {
                                     new AlertDialog.Builder(this)
@@ -309,7 +334,7 @@ public class AdminActivity extends Activity {
                                             .setMessage(vi ? "Bạn có chắc muốn xóa câu hỏi ID " + q.id + "?" : "Are you sure to delete question ID " + q.id + "?")
                                             .setPositiveButton(vi ? "Xóa" : "Delete", (dlg, w) -> {
                                                 repository.deleteQuestion(q.id);
-                                                refreshQuestionList();
+                                                reloadQuestionsAndRefresh();
                                                 Toast.makeText(this, vi ? "Đã xóa" : "Deleted", Toast.LENGTH_SHORT).show();
                                             })
                                             .setNegativeButton(vi ? "Hủy" : "Cancel", null)
@@ -323,7 +348,12 @@ public class AdminActivity extends Activity {
                         qHeaderRow.addView(menuBtn);
 
                         AppUi.add(qCard, qHeaderRow, 0);
-                        AppUi.add(qCard, AppUi.text(this, vi ? q.questionVi : q.questionEn, 15, AppUi.TEXT, true), 8);
+
+                        String qText = vi ? (q.questionVi != null ? q.questionVi : q.questionEn)
+                                         : (q.questionEn != null ? q.questionEn : q.questionVi);
+                        if (qText == null) qText = "";
+
+                        AppUi.add(qCard, AppUi.text(this, qText, 15, AppUi.TEXT, true), 8);
 
                         String statusStr = q.isHidden ? (vi ? "Trạng thái: Đã ẩn" : "Status: Hidden") : (vi ? "Trạng thái: Đang hiện" : "Status: Visible");
                         int statusColor = q.isHidden ? Color.rgb(164, 78, 37) : AppUi.GREEN;
@@ -346,11 +376,18 @@ public class AdminActivity extends Activity {
         }
     }
 
+    private String getDifficultyLabel(String diff, boolean vi) {
+        String norm = Question.normalizeDifficulty(diff);
+        if ("easy".equals(norm)) return vi ? "Dễ" : "Easy";
+        if ("hard".equals(norm)) return vi ? "Khó" : "Hard";
+        return vi ? "Trung bình" : "Medium";
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         if (listContainer != null) {
-            refreshQuestionList();
+            reloadQuestionsAndRefresh();
         }
     }
 
@@ -379,16 +416,16 @@ public class AdminActivity extends Activity {
             JsonQuestionValidator.ValidationResult result = repository.importQuestionsFromJson(sb.toString());
             if (result.isValid) {
                 Toast.makeText(this, vi ? "Import JSON thành công!" : "JSON imported successfully!", Toast.LENGTH_LONG).show();
-                refreshQuestionList();
+                reloadQuestionsAndRefresh();
             } else {
                 new AlertDialog.Builder(this)
-                        .setTitle(vi ? "Lỗi Validate JSON" : "JSON Validation Error")
+                        .setTitle(vi ? "Lỗi kiểm tra JSON" : "JSON Validation Error")
                         .setMessage(String.join("\n", result.errors))
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(vi ? "Đóng" : "OK", null)
                         .show();
             }
         } catch (Exception e) {
-            Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, (vi ? "Lỗi nhập JSON: " : "Error: ") + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -401,7 +438,7 @@ public class AdminActivity extends Activity {
                 Toast.makeText(this, vi ? "Export JSON thành công!" : "JSON exported successfully!", Toast.LENGTH_LONG).show();
             }
         } catch (Exception e) {
-            Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, (vi ? "Lỗi xuất JSON: " : "Error: ") + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 }
