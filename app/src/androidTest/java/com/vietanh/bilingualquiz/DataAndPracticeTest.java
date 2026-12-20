@@ -2,7 +2,6 @@ package com.vietanh.bilingualquiz;
 
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.view.View;
 import android.widget.RadioButton;
@@ -14,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.data.QuizDbHelper;
+import com.vietanh.bilingualquiz.model.ExamAnswer;
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.ui.QuizActivity;
 
@@ -173,6 +173,85 @@ public class DataAndPracticeTest {
         for (int g = 1; g <= 12; g++) {
             List<Question> list = repository.getQuestionsByGrade(g);
             Assert.assertEquals("Grade " + g + " should have exactly 25 questions", 25, list.size());
+        }
+    }
+
+    @Test
+    public void test6_verifyFreshSeed300QuestionsAndDifficulties() {
+        repository.seedAssetsIfNeeded();
+        Assert.assertEquals(300, repository.getTotalQuestionCount());
+
+        boolean hasEasy = false;
+        boolean hasMedium = false;
+        boolean hasHard = false;
+
+        List<Question> allQuestions = repository.getAllQuestions(0);
+        for (Question q : allQuestions) {
+            String norm = Question.normalizeDifficulty(q.difficulty);
+            if ("easy".equals(norm)) hasEasy = true;
+            if ("medium".equals(norm)) hasMedium = true;
+            if ("hard".equals(norm)) hasHard = true;
+        }
+
+        Assert.assertTrue("DB must contain easy questions", hasEasy);
+        Assert.assertTrue("DB must contain medium questions", hasMedium);
+        Assert.assertTrue("DB must contain hard questions", hasHard);
+    }
+
+    @Test
+    public void test7_verifyGetQuestionsByGradeAndDifficulty() {
+        repository.seedAssetsIfNeeded();
+
+        // Testing grade 8 questions filter
+        List<Question> allGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "all");
+        List<Question> viAllGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "tất cả");
+        List<Question> nullGrade8 = repository.getQuestionsByGradeAndDifficulty(8, null);
+
+        Assert.assertEquals(25, allGrade8.size());
+        Assert.assertEquals(25, viAllGrade8.size());
+        Assert.assertEquals(25, nullGrade8.size());
+
+        List<Question> easyGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "easy");
+        List<Question> mediumGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "medium");
+        List<Question> hardGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "hard");
+
+        int filteredTotal = easyGrade8.size() + mediumGrade8.size() + hardGrade8.size();
+        Assert.assertEquals("Sum of filtered difficulties must equal total 25 questions for grade 8", 25, filteredTotal);
+    }
+
+    @Test
+    public void test8_verifyExamAnswersListAnd8ParamConstructor() {
+        String dbName = "test_exam_ans.db";
+        context.deleteDatabase(dbName);
+        try {
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+
+            ExamAnswer ans1 = new ExamAnswer(1, "Câu hỏi 1 (VI)", "Question 1 (EN)", "A", "A", "Giải thích", true, false);
+            ExamAnswer ans2 = new ExamAnswer(2, "Câu hỏi 2 (VI)", "Question 2 (EN)", "B", "C", "Giải thích 2", false, false);
+
+            helper.saveExamAnswer(1001L, ans1);
+            helper.saveExamAnswer(1001L, ans2);
+
+            List<ExamAnswer> list = helper.getExamAnswers(1001L);
+            Assert.assertNotNull(list);
+            Assert.assertEquals(2, list.size());
+
+            ExamAnswer a1 = list.get(0);
+            Assert.assertEquals(1, a1.questionId);
+            Assert.assertEquals("Câu hỏi 1 (VI)", a1.questionVi);
+            Assert.assertEquals("Question 1 (EN)", a1.questionEn);
+            Assert.assertEquals("A", a1.selectedAnswer);
+            Assert.assertEquals("A", a1.correctAnswer);
+            Assert.assertTrue(a1.isCorrect);
+            Assert.assertFalse(a1.isUnanswered);
+
+            ExamAnswer a2 = list.get(1);
+            Assert.assertEquals(2, a2.questionId);
+            Assert.assertFalse(a2.isCorrect);
+
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
         }
     }
 
@@ -370,10 +449,10 @@ public class DataAndPracticeTest {
             Assert.assertEquals("hard", q1.difficulty);
             Assert.assertEquals("easy", q2.difficulty);
 
-            Cursor examCursor = helper.getExamAnswers(100);
-            Assert.assertNotNull(examCursor);
-            Assert.assertEquals(1, examCursor.getCount());
-            examCursor.close();
+            List<ExamAnswer> examAnswersList = helper.getExamAnswers(100);
+            Assert.assertNotNull(examAnswersList);
+            Assert.assertEquals(1, examAnswersList.size());
+            Assert.assertEquals(1, examAnswersList.get(0).questionId);
 
             helper.close();
         } finally {

@@ -11,6 +11,9 @@ import com.vietanh.bilingualquiz.model.ExamAnswer;
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.util.JsonQuestionValidator;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Stores quiz attempts, wrong questions, exam answers, user answers, questions, and db_meta safely with migration to v9. */
 public class QuizDbHelper extends SQLiteOpenHelper {
     private static final String TAG = "QuizDbHelper";
@@ -343,9 +346,28 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         return getReadableDatabase().query("attempts", null, null, null, null, null, "created_at DESC");
     }
 
-    public Cursor getExamAnswers(long attemptId) {
-        return getReadableDatabase().query("exam_answers", null, "attempt_id = ?",
-                new String[]{String.valueOf(attemptId)}, null, null, "id ASC");
+    public List<ExamAnswer> getExamAnswers(long attemptId) {
+        List<ExamAnswer> list = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.query("exam_answers",
+                new String[]{"question_id", "question_vi", "question_en", "selected_answer", "correct_answer", "explanation", "is_correct", "is_unanswered"},
+                "attempt_id = ?", new String[]{String.valueOf(attemptId)}, null, null, "id ASC")) {
+            while (cursor.moveToNext()) {
+                ExamAnswer ans = new ExamAnswer();
+                ans.questionId = cursor.getInt(0);
+                ans.questionVi = cursor.getString(1);
+                ans.questionEn = cursor.getString(2);
+                ans.selectedAnswer = cursor.getString(3);
+                ans.correctAnswer = cursor.getString(4);
+                ans.explanation = cursor.getString(5);
+                ans.isCorrect = cursor.getInt(6) == 1;
+                ans.isUnanswered = cursor.getInt(7) == 1;
+                list.add(ans);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error reading exam answers", e);
+        }
+        return list;
     }
 
     public long saveWrongQuestion(int questionId, int grade, String questionVi,

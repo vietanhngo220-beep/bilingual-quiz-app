@@ -152,6 +152,14 @@ public class QuestionRepository {
     }
 
     public List<Question> getQuestionsByGradeAndDifficulty(int grade, String difficulty) {
+        if (difficulty == null || difficulty.trim().isEmpty()) {
+            return getQuestionsByGrade(grade);
+        }
+        String lower = difficulty.trim().toLowerCase();
+        if (lower.equals("all") || lower.equals("tất cả") || lower.equals("tat ca") || lower.equals("tat_ca")) {
+            return getQuestionsByGrade(grade);
+        }
+
         List<Question> list = new ArrayList<>();
         String normDiff = Question.normalizeDifficulty(difficulty);
         SQLiteDatabase db = dbHelper.getReadableDatabase();
