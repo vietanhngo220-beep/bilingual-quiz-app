@@ -1,9 +1,10 @@
 package com.vietanh.bilingualquiz.model;
 
 import java.util.Arrays;
-import java.util.Locale;
 
-/** Shared data structure for every bilingual multiple-choice question with separated VI/EN fields. */
+/**
+ * Shared data structure for every bilingual multiple-choice question with separate VI/EN fields and difficulty level.
+ */
 public class Question {
     public static final int OPTION_COUNT = 4;
 
@@ -17,21 +18,20 @@ public class Question {
     public int correctIndex;
     public String explanationVi;
     public String explanationEn;
-    public String difficulty;
+    public String difficulty = "medium";
     public boolean isHidden;
 
     public Question() {
         Arrays.fill(optionsVi, "");
         Arrays.fill(optionsEn, "");
-        difficulty = "medium";
         isHidden = false;
+        difficulty = "medium";
     }
 
     public Question(int id, int grade, String subject, String questionVi, String questionEn,
                     String[] optionsVi, String[] optionsEn, int correctIndex,
                     String explanationVi, String explanationEn, boolean isHidden) {
-        this(id, grade, subject, questionVi, questionEn, optionsVi, optionsEn,
-                correctIndex, explanationVi, explanationEn, "medium", isHidden);
+        this(id, grade, subject, questionVi, questionEn, optionsVi, optionsEn, correctIndex, explanationVi, explanationEn, "medium", isHidden);
     }
 
     public Question(int id, int grade, String subject, String questionVi, String questionEn,
@@ -52,14 +52,12 @@ public class Question {
     }
 
     public static String normalizeDifficulty(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            return "medium";
-        }
-        String val = raw.trim().toLowerCase(Locale.US);
-        if ("easy".equals(val) || "de".equals(val) || "dễ".equals(val)) {
+        if (raw == null) return "medium";
+        String lower = raw.trim().toLowerCase();
+        if (lower.equals("easy") || lower.equals("de") || lower.equals("dễ") || lower.equals("de~")) {
             return "easy";
         }
-        if ("hard".equals(val) || "kho".equals(val) || "khó".equals(val)) {
+        if (lower.equals("hard") || lower.equals("kho") || lower.equals("khó")) {
             return "hard";
         }
         return "medium";
@@ -100,10 +98,10 @@ public class Question {
                 "id=" + id +
                 ", grade=" + grade +
                 ", subject='" + subject + '\'' +
-                ", difficulty='" + difficulty + '\'' +
                 ", optionsVi=" + Arrays.toString(optionsVi) +
                 ", optionsEn=" + Arrays.toString(optionsEn) +
                 ", correctIndex=" + correctIndex +
+                ", difficulty='" + difficulty + '\'' +
                 ", isHidden=" + isHidden +
                 '}';
     }

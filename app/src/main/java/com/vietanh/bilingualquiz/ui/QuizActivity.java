@@ -41,7 +41,13 @@ public class QuizActivity extends Activity {
         super.onCreate(savedInstanceState);
         gradeId = getIntent().getIntExtra("grade", getIntent().getIntExtra("gradeId", 8));
         questions = new QuestionRepository(this).getQuestionsByGrade(gradeId);
-        int size = questions != null ? questions.size() : 0;
+        if (questions == null || questions.isEmpty()) {
+            boolean vi = LanguageSettings.isVietnamese(this);
+            Toast.makeText(this, vi ? "Lớp này hiện chưa có câu hỏi nào." : "No questions available for this grade yet.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        int size = questions.size();
         selectedIndices = new int[size];
         for (int i = 0; i < size; i++) {
             selectedIndices[i] = -1;
