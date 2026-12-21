@@ -85,10 +85,10 @@ public class QuestionRepository {
     }
 
     private void syncDifficultyIfNeeded() {
-        if (!"1".equals(dbHelper.getMeta("difficulty_synced")) && dbHelper.getAllQuestionRowCount() > 0) {
+        if (!"1".equals(dbHelper.getMeta("difficulty_synced_v2")) && dbHelper.getAllQuestionRowCount() > 0) {
             SQLiteDatabase db = dbHelper.getWritableDatabase();
             boolean hasSpecificDifficulty = false;
-            try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM questions WHERE difficulty IN ('easy', 'hard')", null)) {
+            try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM questions WHERE LOWER(TRIM(difficulty)) IN ('easy', 'hard')", null)) {
                 if (c.moveToFirst() && c.getInt(0) > 0) {
                     hasSpecificDifficulty = true;
                 }
@@ -96,6 +96,7 @@ public class QuestionRepository {
             }
 
             if (hasSpecificDifficulty) {
+                dbHelper.setMeta("difficulty_synced_v2", "1");
                 dbHelper.setMeta("difficulty_synced", "1");
                 return;
             }
@@ -115,6 +116,20 @@ public class QuestionRepository {
                 JSONObject jsonObject = new JSONObject(sb.toString());
                 JSONArray jsonArray = jsonObject.getJSONArray("questions");
 
+                boolean jsonHasEasyOrHard = false;
+                for (int i = 0; i < jsonArray.length(); i++) {
+                    JSONObject obj = jsonArray.getJSONObject(i);
+                    String diff = Question.normalizeDifficulty(obj.optString("difficulty", "medium"));
+                    if ("easy".equals(diff) || "hard".equals(diff)) {
+                        jsonHasEasyOrHard = true;
+                        break;
+                    }
+                }
+
+                if (!jsonHasEasyOrHard) {
+                    return; // Do not set flag if JSON lacks easy or hard questions
+                }
+
                 db.beginTransaction();
                 try {
                     for (int i = 0; i < jsonArray.length(); i++) {
@@ -124,18 +139,18 @@ public class QuestionRepository {
                         if (id > 0) {
                             ContentValues cv = new ContentValues();
                             cv.put("difficulty", diff);
-                            db.update("questions", cv, "id = ? AND (difficulty IS NULL OR difficulty = '' OR difficulty = 'medium')", new String[]{String.valueOf(id)});
+                            db.update("questions", cv, "id = ? AND (difficulty IS NULL OR TRIM(difficulty) = '' OR LOWER(TRIM(difficulty)) = 'medium')", new String[]{String.valueOf(id)});
                         }
                     }
                     db.setTransactionSuccessful();
+                    dbHelper.setMeta("difficulty_synced_v2", "1");
+                    dbHelper.setMeta("difficulty_synced", "1");
                 } finally {
                     db.endTransaction();
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Error syncing difficulty from assets", e);
             }
-
-            dbHelper.setMeta("difficulty_synced", "1");
         }
     }
 

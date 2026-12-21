@@ -202,7 +202,6 @@ public class DataAndPracticeTest {
     public void test7_verifyGetQuestionsByGradeAndDifficulty() {
         repository.seedAssetsIfNeeded();
 
-        // Testing grade 8 questions filter
         List<Question> allGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "all");
         List<Question> viAllGrade8 = repository.getQuestionsByGradeAndDifficulty(8, "tất cả");
         List<Question> nullGrade8 = repository.getQuestionsByGradeAndDifficulty(8, null);
@@ -262,7 +261,6 @@ public class DataAndPracticeTest {
         String dbName = "test_mig_v3.db";
         context.deleteDatabase(dbName);
         try {
-            // Create v3 schema with attempts and wrong_questions only
             SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
             db.setVersion(3);
             db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
@@ -454,6 +452,81 @@ public class DataAndPracticeTest {
             Assert.assertEquals(1, examAnswersList.size());
             Assert.assertEquals(1, examAnswersList.get(0).questionId);
 
+            helper.close();
+        } finally {
+            context.deleteDatabase(dbName);
+        }
+    }
+
+    @Test
+    public void testUpgradeFromOldV9WithAllMediumAndSyncedFlag() {
+        String dbName = "test_old_v9_all_medium.db";
+        context.deleteDatabase(dbName);
+        try {
+            SQLiteDatabase db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null);
+            db.setVersion(9);
+            db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, grade INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE wrong_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, grade INTEGER NOT NULL, question_vi TEXT NOT NULL, question_en TEXT, correct_answer TEXT, correct_answer_vi TEXT, correct_answer_en TEXT, explanation_vi TEXT, explanation_en TEXT, created_at INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE exam_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, attempt_id INTEGER NOT NULL, question_id INTEGER NOT NULL, question_vi TEXT, question_en TEXT, selected_answer TEXT, correct_answer TEXT, explanation TEXT, is_correct INTEGER NOT NULL, is_unanswered INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE user_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, selected_index INTEGER NOT NULL, is_correct INTEGER NOT NULL, timestamp INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE questions (id INTEGER PRIMARY KEY, grade INTEGER NOT NULL, subject TEXT, question_vi TEXT NOT NULL, question_en TEXT, option_vi_0 TEXT, option_vi_1 TEXT, option_vi_2 TEXT, option_vi_3 TEXT, option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, correct_index INTEGER NOT NULL, explanation_vi TEXT, explanation_en TEXT, difficulty TEXT DEFAULT 'medium', is_hidden INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE db_meta (\"key\" TEXT PRIMARY KEY, value TEXT)");
+
+            // Set flags simulating old v9 DB where assets_seeded='1' and difficulty_synced='1' were set
+            db.execSQL("INSERT INTO db_meta (\"key\", value) VALUES ('assets_seeded', '1')");
+            db.execSQL("INSERT INTO db_meta (\"key\", value) VALUES ('difficulty_synced', '1')");
+
+            // Insert 299 questions (IDs 2..300, ID 1 deleted by Admin), all having difficulty = 'medium'
+            for (int id = 2; id <= 300; id++) {
+                int g = ((id - 1) % 12) + 1;
+                int isHidden = (id == 3) ? 1 : 0;
+                db.execSQL("INSERT INTO questions (id, grade, subject, question_vi, question_en, option_vi_0, option_vi_1, option_vi_2, option_vi_3, option_en_0, option_en_1, option_en_2, option_en_3, correct_index, explanation_vi, explanation_en, difficulty, is_hidden) VALUES ("
+                        + id + ", " + g + ", 'Subject', 'Câu " + id + "', 'Question " + id + "', "
+                        + "'A_VI', 'B_VI', 'C_VI', 'D_VI', 'A_EN', 'B_EN', 'C_EN', 'D_EN', 0, "
+                        + "'Exp_VI', 'Exp_EN', 'medium', " + isHidden + ")");
+            }
+
+            db.execSQL("INSERT INTO attempts (grade, score, total, created_at) VALUES (8, 10, 10, 1000)");
+            db.execSQL("INSERT INTO exam_answers (attempt_id, question_id, question_vi, question_en, selected_answer, correct_answer, explanation, is_correct, is_unanswered) VALUES "
+                    + "(100, 2, 'Câu 2', 'Question 2', 'A', 'A', 'Exp_VI', 1, 0)");
+            db.close();
+
+            // Instantiate QuestionRepository on this old v9 DB
+            QuestionRepository repo = new QuestionRepository(context, dbName);
+            QuizDbHelper helper = new QuizDbHelper(context, dbName);
+
+            // Assert row count remains 299 (ID 1 NOT resurrected)
+            Assert.assertEquals("Row count in questions table must remain 299", 299, helper.getAllQuestionRowCount());
+
+            // Assert attempts and exam_answers intact
+            Assert.assertEquals(1, helper.getAttemptCount());
+            List<ExamAnswer> examList = helper.getExamAnswers(100);
+            Assert.assertEquals(1, examList.size());
+
+            // Assert hidden question ID 3 is still hidden
+            List<Question> allQ = repo.getAllQuestions(0);
+            Assert.assertEquals(299, allQ.size());
+            Question q3 = null;
+            boolean hasEasyOrHard = false;
+            for (Question q : allQ) {
+                if (q.id == 3) q3 = q;
+                String norm = Question.normalizeDifficulty(q.difficulty);
+                if ("easy".equals(norm) || "hard".equals(norm)) {
+                    hasEasyOrHard = true;
+                }
+            }
+
+            Assert.assertNotNull("Hidden question ID 3 must exist", q3);
+            Assert.assertTrue("Question ID 3 must remain hidden", q3.isHidden);
+
+            // Assert difficulty sync updated questions so that easy/hard exist
+            Assert.assertTrue("After sync, easy or hard questions must exist in DB", hasEasyOrHard);
+
+            // Assert difficulty_synced_v2 is now '1'
+            SQLiteDatabase readDb = helper.getReadableDatabase();
+            Assert.assertEquals("1", QuizDbHelper.getMeta(readDb, "difficulty_synced_v2"));
+
+            readDb.close();
             helper.close();
         } finally {
             context.deleteDatabase(dbName);
