@@ -68,6 +68,43 @@ public class DataAndPracticeTest {
     }
 
     @Test
+    public void realBankAndAdminChangesSurviveUpgrade() {
+        String name = "bank-" + java.util.UUID.randomUUID() + ".db";
+        try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+            QuestionRepository bank = new QuestionRepository(context, helper);
+            for (int grade = 1; grade <= 12; grade++) {
+                Assert.assertEquals(9, bank.getQuestionsByGradeAndDifficulty(grade, "easy").size());
+                Assert.assertEquals(8, bank.getQuestionsByGradeAndDifficulty(grade, "medium").size());
+                Assert.assertEquals(8, bank.getQuestionsByGradeAndDifficulty(grade, "hard").size());
+            }
+            Question first = bank.getQuestionsByGrade(1).get(0);
+            Assert.assertEquals("7", first.getCorrectAnswer(true));
+            Assert.assertEquals("7", first.getCorrectAnswer(false));
+            first.id = 301;
+            first.questionVi = "Câu do Admin tạo";
+            Assert.assertTrue(bank.insertQuestion(first));
+            first.questionEn = "Admin edit";
+            Assert.assertTrue(bank.updateQuestion(first));
+            Assert.assertEquals(1, bank.searchQuestions("Admin edit", 1).size());
+            Assert.assertTrue(bank.setQuestionHidden(1, true));
+            Assert.assertTrue(bank.deleteQuestion(2));
+            SQLiteDatabase db = helper.getWritableDatabase();
+            db.execSQL("UPDATE questions SET subject='Logic',question_vi='Câu hỏi lập trình số 1 về Logic dành cho học sinh lớp 1?',"
+                    + "question_en='Programming question number 1 about Logic for grade 1?' WHERE id=1");
+            db.execSQL("DELETE FROM db_meta WHERE key='question_bank_version'");
+            QuestionRepository updated = new QuestionRepository(context, helper);
+            Assert.assertEquals(300, helper.getAllQuestionRowCount());
+            Assert.assertEquals(24, updated.getQuestionsByGrade(1).size());
+            Assert.assertEquals(1, updated.searchQuestions("Admin edit", 1).size());
+            Assert.assertTrue(updated.setQuestionHidden(1, false));
+            Assert.assertEquals("What is the result of 3 + 4?", updated.getQuestionsByGrade(1).get(0).questionEn);
+            for (Question q : updated.getQuestionsByGrade(1)) Assert.assertNotEquals(2, q.id);
+        } finally {
+            context.deleteDatabase(name);
+        }
+    }
+
+    @Test
     public void importIsAtomicAndRestoresHiddenQuestions() throws Exception {
         String name = "roundtrip-" + java.util.UUID.randomUUID() + ".db";
         try (QuizDbHelper helper = new QuizDbHelper(context, name)) {

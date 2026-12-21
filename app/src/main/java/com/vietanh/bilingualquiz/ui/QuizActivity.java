@@ -55,6 +55,10 @@ public class QuizActivity extends Activity {
         }
         answered = new boolean[size];
         isCorrectState = new boolean[size];
+        renderPractice();
+    }
+
+    private void renderPractice() {
 
         boolean vietnamese = LanguageSettings.isVietnamese(this);
         String title = (vietnamese ? "Luyện tập lớp " : "Practice grade ") + gradeId;
@@ -80,8 +84,7 @@ public class QuizActivity extends Activity {
         langToggle.setOnClickListener(v -> {
             boolean currentVi = LanguageSettings.isVietnamese(this);
             LanguageSettings.setVietnamese(this, !currentVi);
-            langToggle.setText(!currentVi ? "EN" : "VI");
-            showQuestion(currentIndex);
+            renderPractice();
         });
 
         LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
@@ -322,7 +325,18 @@ public class QuizActivity extends Activity {
         int unansweredCount = questions.size() - answeredCount;
 
         try (QuizDbHelper db = new QuizDbHelper(this)) {
-            db.savePracticeAttempt(gradeId, correctCount, questions.size());
+            android.database.sqlite.SQLiteDatabase sql = db.getWritableDatabase();
+            sql.beginTransaction();
+            try {
+                db.savePracticeAttempt(gradeId, correctCount, questions.size());
+                WrongQuestionRepository review = new WrongQuestionRepository(db);
+                for (int i = 0; i < questions.size(); i++) {
+                    if (!answered[i]) review.saveWrongQuestion(questions.get(i));
+                }
+                sql.setTransactionSuccessful();
+            } finally {
+                sql.endTransaction();
+            }
         }
 
         Intent intent = new Intent(this, QuizResultActivity.class);

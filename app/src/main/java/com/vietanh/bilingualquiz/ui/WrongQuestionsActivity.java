@@ -118,6 +118,32 @@ public class WrongQuestionsActivity extends Activity {
                         .putExtra("grade", questionGrade)
                         .putExtra("questionVi", questionVi)
                         .putExtra("questionEn", questionEn)));
+                // A saved prompt may outlive an edit, deletion or bank replacement.
+                if (!sourceByGrade.containsKey(questionGrade)) {
+                    sourceByGrade.put(questionGrade, repository.getSampleQuestions(questionGrade));
+                }
+                boolean available = false;
+                for (Question candidate : sourceByGrade.get(questionGrade)) {
+                    if (candidate.id == questionId && Objects.equals(candidate.questionVi, questionVi)
+                            && Objects.equals(candidate.questionEn, questionEn)) {
+                        available = true;
+                        break;
+                    }
+                }
+                if (!available) {
+                    AppUi.add(card, AppUi.text(this, vi ? "Câu gốc đã thay đổi hoặc không còn hiển thị."
+                            : "This question has changed or is no longer available.", 14, AppUi.MUTED, false), 8);
+                    retry.setText(vi ? "Bỏ khỏi danh sách ôn" : "Remove from review");
+                    retry.setOnClickListener(view -> new AlertDialog.Builder(this)
+                            .setMessage(vi ? "Bỏ câu này khỏi danh sách ôn?" : "Remove this question from review?")
+                            .setNegativeButton(vi ? "Hủy" : "Cancel", null)
+                            .setPositiveButton(vi ? "Bỏ" : "Remove", (dialog, which) -> {
+                                try (WrongQuestionRepository saved = new WrongQuestionRepository(this)) {
+                                    saved.deleteWrongQuestion(questionId, questionGrade);
+                                }
+                                showWrongQuestions();
+                            }).show());
+                }
                 AppUi.add(card, retry, 10);
                 AppUi.add(questionList, card, 12);
                 number++;

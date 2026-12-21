@@ -43,45 +43,56 @@ public class QuestionRepository {
         syncDifficultyIfNeeded();
     }
 
+    private JSONArray readAssetQuestions() throws Exception {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                context.getAssets().open("questions_sample.json"), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) text.append(line);
+            return new JSONObject(text.toString()).getJSONArray("questions");
+        }
+    }
+
     public void seedAssetsIfNeeded() {
-        if (!"1".equals(dbHelper.getMeta("assets_seeded")) && dbHelper.getAllQuestionRowCount() == 0) {
+        if ("2".equals(dbHelper.getMeta("question_bank_version"))) return;
+        try {
+            JSONArray questions = readAssetQuestions();
+            SQLiteDatabase db = dbHelper.getWritableDatabase();
+            db.beginTransaction();
             try {
-                InputStream is = context.getAssets().open("questions_sample.json");
-                BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
-                }
-                reader.close();
-                is.close();
-
-                String jsonStr = sb.toString();
-                JSONObject jsonObject = new JSONObject(jsonStr);
-                JSONArray jsonArray = jsonObject.getJSONArray("questions");
-
-                SQLiteDatabase db = dbHelper.getWritableDatabase();
-                db.beginTransaction();
-                try {
-                    for (int i = 0; i < jsonArray.length(); i++) {
-                        JSONObject obj = jsonArray.getJSONObject(i);
-                        ContentValues values = parseQuestionObjectToValues(obj);
-                        if (values != null) {
-                            values.put("difficulty_customized", 0);
-                            db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
-                        }
+                boolean fresh = !"1".equals(dbHelper.getMeta("assets_seeded"))
+                        && dbHelper.getAllQuestionRowCount() == 0;
+                for (int i = 0; i < questions.length(); i++) {
+                    JSONObject item = questions.getJSONObject(i);
+                    ContentValues values = parseQuestionObjectToValues(item);
+                    if (values == null) throw new org.json.JSONException("Invalid asset #" + i);
+                    values.put("difficulty_customized", 0);
+                    if (fresh) {
+                        db.insertOrThrow("questions", null, values);
+                    } else {
+                        // Match only the original generated prompts. Deleted IDs stay deleted.
+                        int id = item.getInt("id");
+                        int grade = item.getInt("grade");
+                        int number = id - (grade - 1) * 25;
+                        values.remove("is_hidden");
+                        db.update("questions", values,
+                                "id=? AND grade=? AND COALESCE(difficulty_customized,0)=0 "
+                                + "AND question_vi=(? || subject || ?) AND question_en=(? || subject || ?)",
+                                new String[]{String.valueOf(id), String.valueOf(grade),
+                                        "Câu hỏi lập trình số " + number + " về ",
+                                        " dành cho học sinh lớp " + grade + "?",
+                                        "Programming question number " + number + " about ",
+                                        " for grade " + grade + "?"});
                     }
-                    db.setTransactionSuccessful();
-                } finally {
-                    db.endTransaction();
                 }
-
-                dbHelper.setMeta("assets_seeded", "1");
-            } catch (Exception e) {
-                Log.e(TAG, "Error seeding questions from assets", e);
+                QuizDbHelper.setMeta(db, "assets_seeded", "1");
+                QuizDbHelper.setMeta(db, "question_bank_version", "2");
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
             }
-        } else if (!"1".equals(dbHelper.getMeta("assets_seeded"))) {
-            dbHelper.setMeta("assets_seeded", "1");
+        } catch (Exception e) {
+            Log.e(TAG, "Cannot install question bank", e);
         }
     }
 
@@ -91,19 +102,7 @@ public class QuestionRepository {
 
             // Sync difficulty from JSON for existing rows only (NO INSERTS)
             try {
-                InputStream is = context.getAssets().open("questions_sample.json");
-                BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
-                }
-                reader.close();
-                is.close();
-
-                JSONObject jsonObject = new JSONObject(sb.toString());
-                JSONArray jsonArray = jsonObject.getJSONArray("questions");
-
+                JSONArray jsonArray = readAssetQuestions();
                 boolean jsonHasEasy = false;
                 boolean jsonHasHard = false;
                 for (int i = 0; i < jsonArray.length(); i++) {

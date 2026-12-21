@@ -89,7 +89,7 @@ public class QuestionFormActivity extends Activity {
         } else {
             idInput.setText(String.valueOf(repository.getNextAvailableId()));
             gradeInput.setText("8");
-            subjectInput.setText("Programming");
+            subjectInput.setHint(vi ? "Ví dụ: Toán" : "Example: Math");
             diffSpinner.setSelection(1); // Medium default
             correctIndexInput.setText("0");
         }
