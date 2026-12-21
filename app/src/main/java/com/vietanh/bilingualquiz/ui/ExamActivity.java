@@ -43,6 +43,8 @@ public class ExamActivity extends Activity {
     private TextView questionPrompt;
     private RadioGroup choicesGroup;
     private Button flagButton;
+    private Button markedList;
+    private AlertDialog activeDialog;
     private Button prevButton;
     private Button nextButton;
     private LinearLayout paletteRow;
@@ -87,7 +89,7 @@ public class ExamActivity extends Activity {
             openResultScreen();
             return;
         }
-        long remaining = session.endTimeMillis - System.currentTimeMillis();
+        long remaining = session.remainingMillis();
         if (remaining <= 0) {
             session.submit(this, true);
             openResultScreen();
@@ -107,7 +109,7 @@ public class ExamActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        new AlertDialog.Builder(this)
+        activeDialog = new AlertDialog.Builder(this)
                 .setTitle(vi ? "Thoát bài thi?" : "Exit exam?")
                 .setMessage(vi ? "Bài làm hiện tại sẽ không được lưu nếu bạn thoát."
                         : "Your current progress will be lost if you exit.")
@@ -157,7 +159,15 @@ public class ExamActivity extends Activity {
             updateFlagButton();
             refreshPalette();
         });
-        AppUi.add(qCard, flagButton, 12);
+        LinearLayout flags = new LinearLayout(this);
+        markedList = AppUi.button(this, "", false);
+        markedList.setTextSize(13);
+        markedList.setOnClickListener(v -> showMarkedQuestions());
+        flags.addView(flagButton, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(0, -2, 1);
+        listParams.leftMargin = AppUi.dp(this, 8);
+        flags.addView(markedList, listParams);
+        AppUi.add(qCard, flags, 12);
         AppUi.add(screen, qCard, 16);
 
         choicesGroup = new RadioGroup(this);
@@ -236,7 +246,11 @@ public class ExamActivity extends Activity {
                 rb.setChecked(true);
             }
             rb.setOnClickListener(v -> {
-                if (session.isSubmitted) return;
+                if (session.isSubmitted || session.remainingMillis() == 0) {
+                    session.submit(this, true);
+                    openResultScreen();
+                    return;
+                }
                 session.selectedAnswers[idx] = optionIdx;
                 refreshPalette();
                 int done = 0;
@@ -255,12 +269,36 @@ public class ExamActivity extends Activity {
         refreshPalette();
     }
 
+    private void showMarkedQuestions() {
+        java.util.List<Integer> indices = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < session.flagged.length; i++) {
+            if (!session.flagged[i]) continue;
+            indices.add(i);
+            String status = session.selectedAnswers[i] < 0
+                    ? (vi ? "Chưa trả lời" : "Unanswered") : (vi ? "Đã trả lời" : "Answered");
+            labels.add((vi ? "Câu " : "Question ") + (i + 1) + " · " + status);
+        }
+        activeDialog = new AlertDialog.Builder(this)
+                .setTitle(vi ? "Câu đã đánh dấu" : "Marked questions")
+                .setItems(labels.toArray(new String[0]), (d, which) -> {
+                    session.currentIndex = indices.get(which);
+                    renderQuestion();
+                })
+                .setNegativeButton(vi ? "Đóng" : "Close", null).show();
+    }
+
     private void updateFlagButton() {
+        int count = 0;
+        for (boolean flag : session.flagged) if (flag) count++;
+        markedList.setText((vi ? "Danh sách" : "Marked") + " (" + count + ")");
+        markedList.setEnabled(count > 0);
+        markedList.setAlpha(count > 0 ? 1f : 0.55f);
         if (session.flagged[session.currentIndex]) {
-            flagButton.setText(vi ? "★ Đã đánh dấu xem lại" : "★ Marked for review");
+            flagButton.setText(vi ? "★ Bỏ đánh dấu" : "★ Unmark");
             flagButton.setTextColor(FLAG_COLOR);
         } else {
-            flagButton.setText(vi ? "☆ Đánh dấu cần xem lại" : "☆ Mark for review");
+            flagButton.setText(vi ? "☆ Đánh dấu" : "☆ Mark");
             flagButton.setTextColor(AppUi.BLUE);
         }
     }
@@ -338,7 +376,7 @@ public class ExamActivity extends Activity {
                    : ("You have " + unanswered + " unanswered questions. Submit anyway?"))
                 : (vi ? "Xác nhận nộp bài thi?" : "Confirm submitting your exam?");
 
-        new AlertDialog.Builder(this)
+        activeDialog = new AlertDialog.Builder(this)
                 .setTitle(vi ? "Nộp bài" : "Submit Exam")
                 .setMessage(msg)
                 .setPositiveButton(vi ? "Nộp bài" : "Submit", (d, w) -> {
@@ -350,6 +388,8 @@ public class ExamActivity extends Activity {
     }
 
     private void openResultScreen() {
+        if (isFinishing()) return;
+        if (activeDialog != null) activeDialog.dismiss();
         if (uiTimer != null) {
             uiTimer.cancel();
             uiTimer = null;

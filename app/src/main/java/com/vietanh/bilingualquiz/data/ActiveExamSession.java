@@ -26,7 +26,7 @@ public class ActiveExamSession {
     public final boolean[] flagged;
     public int currentIndex = 0;
 
-    public final long endTimeMillis;
+    private final long endTimeMillis;
     public boolean isSubmitted = false;
     public boolean autoSubmitted = false;
     public long savedAttemptId = -1;
@@ -41,7 +41,7 @@ public class ActiveExamSession {
         this.selectedAnswers = new int[questions.size()];
         Arrays.fill(this.selectedAnswers, -1);
         this.flagged = new boolean[questions.size()];
-        this.endTimeMillis = System.currentTimeMillis() + config.durationMinutes * 60_000L;
+        this.endTimeMillis = android.os.SystemClock.elapsedRealtime() + config.durationMinutes * 60_000L;
     }
 
     public static synchronized ActiveExamSession getOrCreate(
@@ -66,7 +66,7 @@ public class ActiveExamSession {
 
     private void scheduleBackgroundAutoSubmit(final Context appContext) {
         cancelTimer();
-        long delay = Math.max(0, endTimeMillis - System.currentTimeMillis());
+        long delay = remainingMillis();
         autoSubmitRunnable = () -> submit(appContext, true);
         handler.postDelayed(autoSubmitRunnable, delay);
     }
@@ -78,10 +78,14 @@ public class ActiveExamSession {
         }
     }
 
+    public long remainingMillis() {
+        return Math.max(0L, endTimeMillis - android.os.SystemClock.elapsedRealtime());
+    }
+
     public synchronized void submit(Context context, boolean isAuto) {
         if (isSubmitted) return;
         isSubmitted = true;
-        autoSubmitted = isAuto;
+        autoSubmitted = isAuto || remainingMillis() == 0;
         cancelTimer();
 
         Context appCtx = context.getApplicationContext();

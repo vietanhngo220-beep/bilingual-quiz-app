@@ -57,6 +57,22 @@ public final class StatisticsCheck extends Instrumentation {
                 if (phase.equals("retry")) wrong.recordRetry(7, 1, true);
             }
             check(stats.getSummary(12).pendingWrong == 1, "other grade intact");
+            if (phase.equals("verify")) {
+                java.util.List<com.vietanh.bilingualquiz.model.Question> pool =
+                        new QuestionRepository(context).getQuestionsByGrade(1);
+                ActiveExamSession expired = ActiveExamSession.getOrCreate(context,
+                        new com.vietanh.bilingualquiz.model.TestConfig(1, 3, 0, "all"),
+                        ExamEngine.generateExam(pool, 3));
+                try {
+                    waitForIdleSync();
+                    check(expired.isSubmitted && expired.autoSubmitted, "deadline auto-submit");
+                    check(expired.savedResult.unansweredCount == 3, "all skipped");
+                    expired.submit(context, false);
+                    check(stats.getSummary(1).exams == one.exams + 1, "single submission");
+                } finally {
+                    ActiveExamSession.clear();
+                }
+            }
             result.putString("status", "PASS " + phase);
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {

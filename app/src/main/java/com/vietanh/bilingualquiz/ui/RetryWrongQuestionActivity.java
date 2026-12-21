@@ -51,7 +51,7 @@ public class RetryWrongQuestionActivity extends Activity {
 
     private void render() {
         android.widget.LinearLayout screen = AppUi.screen(this,
-                vi ? "Làm lại câu sai" : "Retry wrong question", true);
+                vi ? "Ôn lại câu hỏi" : "Retry question", true);
         AppUi.add(screen, AppUi.text(this, vi ? question.questionVi : question.questionEn,
                 20, AppUi.TEXT, true), 12);
         choices = new RadioGroup(this);
@@ -85,12 +85,12 @@ public class RetryWrongQuestionActivity extends Activity {
             database.recordRetry(question.id, grade, correct);
         } catch (SQLiteException error) {
             Log.e("RetryWrongQuestion", "Could not update wrong questions", error);
-            Toast.makeText(this, vi ? "Không thể cập nhật danh sách câu sai."
-                    : "Could not update wrong questions.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, vi ? "Không thể cập nhật danh sách cần ôn."
+                    : "Could not update your review list.", Toast.LENGTH_LONG).show();
             return;
         }
         String title = correct ? (vi ? "Chính xác!" : "Correct!") : (vi ? "Chưa đúng" : "Incorrect");
-        String message = (correct ? (vi ? "Câu hỏi đã được xóa khỏi danh sách câu sai." : "Removed from wrong questions.")
+        String message = (correct ? (vi ? "Câu hỏi đã được xóa khỏi danh sách cần ôn." : "Removed from your review list.")
                 : (vi ? "Câu hỏi vẫn được giữ lại để ôn tập thêm." : "The question stays for more practice."))
                 + "\n\n" + (vi ? "Đáp án đúng: " : "Correct answer: ") + question.getCorrectAnswer(vi)
                 + "\n\n" + question.getExplanation(vi);

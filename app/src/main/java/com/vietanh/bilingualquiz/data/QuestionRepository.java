@@ -289,16 +289,17 @@ public class QuestionRepository {
                 for (int i = 0; i < jsonArray.length(); i++) {
                     JSONObject obj = jsonArray.getJSONObject(i);
                     ContentValues values = parseQuestionObjectToValues(obj);
-                    if (values != null) {
-                        values.put("difficulty_customized", 1);
-                        long res = db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_FAIL);
-                        if (res == -1) {
-                            int qId = obj.optInt("id", i + 1);
-                            List<String> errs = new ArrayList<>();
-                            errs.add(vi ? "Trùng ID: câu hỏi có ID " + qId + " đã tồn tại trong cơ sở dữ liệu."
-                                    : "Duplicate ID: question with ID " + qId + " already exists in database.");
-                            return new JsonQuestionValidator.ValidationResult(false, errs);
-                        }
+                    if (values == null) {
+                        throw new org.json.JSONException("Invalid question #" + (i + 1));
+                    }
+                    values.put("difficulty_customized", 1);
+                    long res = db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_FAIL);
+                    if (res == -1) {
+                        int qId = obj.optInt("id", i + 1);
+                        List<String> errs = new ArrayList<>();
+                        errs.add(vi ? "Trùng ID: câu hỏi có ID " + qId + " đã tồn tại trong cơ sở dữ liệu."
+                                : "Duplicate ID: question with ID " + qId + " already exists in database.");
+                        return new JsonQuestionValidator.ValidationResult(false, errs);
                     }
                 }
                 db.setTransactionSuccessful();

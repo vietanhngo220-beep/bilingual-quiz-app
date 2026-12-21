@@ -31,7 +31,7 @@ public class WrongQuestionsActivity extends Activity {
         vi = LanguageSettings.isVietnamese(this);
         selectedGrade = savedInstanceState == null ? getIntent().getIntExtra(SELECTED_GRADE, 0)
                 : savedInstanceState.getInt(SELECTED_GRADE, 0);
-        LinearLayout screen = AppUi.screen(this, vi ? "Câu hỏi sai" : "Wrong questions", true);
+        LinearLayout screen = AppUi.screen(this, vi ? "Câu cần ôn" : "Questions to review", true);
         LinearLayout filterCard = AppUi.card(this);
         AppUi.add(filterCard, AppUi.text(this, vi ? "Lọc theo lớp" : "Filter by grade",
                 14, AppUi.MUTED, true), 0);
@@ -100,7 +100,7 @@ public class WrongQuestionsActivity extends Activity {
                 Button details = AppUi.button(this,
                         vi ? "Xem đáp án và giải thích" : "View answer and explanation", false);
                 details.setOnClickListener(view -> new AlertDialog.Builder(this)
-                        .setTitle(vi ? "Chi tiết câu sai" : "Wrong question details")
+                        .setTitle(vi ? "Chi tiết câu hỏi" : "Question details")
                         .setMessage(questionText + "\n\n"
                                 + (vi ? "Đáp án đúng: " : "Correct answer: ") + answer
                                 + "\n\n" + (vi ? "Giải thích: " : "Explanation: ") + explanation)
@@ -126,10 +126,10 @@ public class WrongQuestionsActivity extends Activity {
             if (number == 1) {
                 LinearLayout empty = AppUi.card(this);
                 AppUi.add(empty, AppUi.text(this, selectedGrade == 0
-                        ? (vi ? "Chưa có câu sai được lưu.\nHãy hoàn thành một bài luyện tập trước."
-                                : "No wrong questions saved.\nComplete a practice quiz first.")
-                        : (vi ? "Chưa có câu sai được lưu cho lớp " + selectedGrade + "."
-                                : "No wrong questions saved for grade " + selectedGrade + "."),
+                        ? (vi ? "Chưa có câu cần ôn.\nCác câu sai hoặc bỏ trống sẽ xuất hiện ở đây."
+                                : "No questions to review.\nIncorrect or skipped questions will appear here.")
+                        : (vi ? "Chưa có câu cần ôn cho lớp " + selectedGrade + "."
+                                : "No questions to review for grade " + selectedGrade + "."),
                         16, AppUi.MUTED, false), 0);
                 AppUi.add(questionList, empty, 12);
             }

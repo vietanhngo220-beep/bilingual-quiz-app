@@ -237,7 +237,7 @@ public class AdminDashboardActivity extends Activity {
             tile(scores, "✓", label("Tỷ lệ đúng", "Accuracy"),
                     s.total == 0 ? "—" : number(s.accuracy) + "%", AppUi.GREEN);
             LinearLayout other = row();
-            tile(other, "↻", label("Câu sai cần ôn", "To revisit"), "" + s.pendingWrong, 0xFFFF998A);
+            tile(other, "↻", label("Câu cần ôn", "To revisit"), "" + s.pendingWrong, 0xFFFF998A);
             tile(other, "◴", label("Lượt cũ chưa phân loại", "Unclassified attempts"), "" + s.legacy, 0xFF77DAEB);
             chart(counts);
         } catch (SQLiteException error) {

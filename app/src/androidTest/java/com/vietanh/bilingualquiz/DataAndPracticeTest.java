@@ -68,6 +68,61 @@ public class DataAndPracticeTest {
     }
 
     @Test
+    public void importIsAtomicAndRestoresHiddenQuestions() throws Exception {
+        String name = "roundtrip-" + java.util.UUID.randomUUID() + ".db";
+        try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+            QuestionRepository bank = new QuestionRepository(context, helper);
+            bank.setQuestionHidden(1, true);
+            String backup = bank.exportQuestionsToJson();
+            org.json.JSONArray rows = new org.json.JSONObject(backup).getJSONArray("questions");
+            Assert.assertEquals(300, rows.length());
+            helper.getWritableDatabase().delete("questions", null, null);
+            rows.getJSONObject(1).remove("explanationEn");
+            String mixed = new org.json.JSONObject().put("questions", rows).toString();
+            Assert.assertFalse(bank.importQuestionsFromJson(mixed).isValid);
+            Assert.assertEquals(0, helper.getAllQuestionRowCount());
+            Assert.assertTrue(bank.importQuestionsFromJson(backup).isValid);
+            Assert.assertEquals(backup, bank.exportQuestionsToJson());
+            Assert.assertFalse(bank.importQuestionsFromJson(backup).isValid);
+            Assert.assertEquals(300, helper.getAllQuestionRowCount());
+        } finally {
+            context.deleteDatabase(name);
+        }
+    }
+
+    @Test
+    public void strictJsonAndBilingualExport() throws Exception {
+        String exported = repository.exportQuestionsToJson();
+        Assert.assertTrue(com.vietanh.bilingualquiz.util.JsonQuestionValidator.validate(exported).isValid);
+        org.json.JSONObject item = new org.json.JSONObject(exported).getJSONArray("questions").getJSONObject(0);
+        for (String field : new String[]{"id", "grade", "correctIndex", "explanationEn", "subject", "optionsEn"}) {
+            org.json.JSONObject bad = new org.json.JSONObject(item.toString());
+            if (field.equals("optionsEn")) bad.getJSONArray(field).put(0, false);
+            else if (field.equals("explanationEn")) bad.remove(field);
+            else if (field.equals("grade")) bad.put(field, 1.5);
+            else if (field.equals("subject")) bad.put(field, 42);
+            else bad.put(field, "1");
+            String json = new org.json.JSONObject().put("questions", new org.json.JSONArray().put(bad)).toString();
+            Assert.assertFalse(field, com.vietanh.bilingualquiz.util.JsonQuestionValidator.validate(json).isValid);
+        }
+    }
+
+    @Test
+    public void examLimitsDuplicatesAndScoresSkippedAnswers() {
+        List<Question> bank = new java.util.ArrayList<>(repository.getQuestionsByGrade(1).subList(0, 3));
+        bank.add(bank.get(0));
+        List<Question> exam = com.vietanh.bilingualquiz.data.ExamEngine.generateExam(bank, 8);
+        Assert.assertEquals(3, exam.size());
+        int[] choices = {exam.get(0).correctIndex, (exam.get(1).correctIndex + 1) % 4, -1};
+        com.vietanh.bilingualquiz.data.ExamEngine.ExamResult result =
+                com.vietanh.bilingualquiz.data.ExamEngine.gradeExam(exam, choices, true);
+        Assert.assertEquals(1, result.correctCount);
+        Assert.assertEquals(1, result.wrongCount);
+        Assert.assertEquals(1, result.unansweredCount);
+        Assert.assertEquals(10.0 / 3, result.scoreOutOf10, 0.0001);
+    }
+
+    @Test
     public void test1_seedOnceNoDuplicate() {
         repository.seedAssetsIfNeeded();
         int count1 = repository.getTotalQuestionCount();

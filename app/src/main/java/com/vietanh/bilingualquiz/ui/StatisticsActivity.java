@@ -156,11 +156,11 @@ public class StatisticsActivity extends Activity {
         LinearLayout review = AppUi.card(this);
         add(review, AppUi.text(this, vi ? "Câu hỏi cần xem lại" : "Questions to revisit",
                 18, AppUi.TEXT, true), 0);
-        add(review, AppUi.text(this, vi ? "Xem lại các câu đã trả lời sai để ôn tập."
-                : "Revisit your incorrect answers and keep practising.",
+        add(review, AppUi.text(this, vi ? "Ôn lại các câu trả lời sai hoặc bỏ trống."
+                : "Review incorrect or skipped questions.",
                 14, AppUi.MUTED, false), 8);
         Button wrongQuestions = AppUi.button(this,
-                vi ? "Xem câu sai" : "Review wrong questions", true);
+                vi ? "Xem câu cần ôn" : "Review questions", true);
         wrongQuestions.setOnClickListener(view -> startActivity(
                 new Intent(this, WrongQuestionsActivity.class).putExtra(SELECTED_GRADE, selectedGrade)));
         add(review, wrongQuestions, 18);

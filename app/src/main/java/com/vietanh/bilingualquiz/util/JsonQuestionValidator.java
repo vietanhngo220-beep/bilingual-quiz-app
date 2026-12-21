@@ -36,6 +36,38 @@ public class JsonQuestionValidator {
         }
     }
 
+    private static boolean bilingual(String text) {
+        return text.trim().split("\\s+/\\s+", 2).length == 2;
+    }
+
+    private static String invalidField(JSONObject obj) {
+        for (String key : new String[]{"id", "grade", "correctIndex", "correct_index", "is_hidden"}) {
+            if (obj.has(key) && !(obj.opt(key) instanceof Integer)) return key;
+        }
+        if (obj.has("is_hidden") && (obj.optInt("is_hidden") < 0 || obj.optInt("is_hidden") > 1)) return "is_hidden";
+        if (obj.has("isHidden") && !(obj.opt("isHidden") instanceof Boolean)) return "isHidden";
+        for (String key : new String[]{"subject", "question", "questionVi", "question_vi", "questionEn",
+                "question_en", "explanation", "explanationVi", "explanation_vi", "explanationEn",
+                "explanation_en", "difficulty"}) {
+            if (obj.has(key) && (!(obj.opt(key) instanceof String) || obj.optString(key).trim().isEmpty())) return key;
+        }
+        for (String key : new String[]{"options", "optionsVi", "optionsEn", "options_vi", "options_en"}) {
+            if (!obj.has(key)) continue;
+            JSONArray items = obj.optJSONArray(key);
+            if (items == null) return key;
+            for (int i = 0; i < items.length(); i++) {
+                if (!(items.opt(i) instanceof String) || ("options".equals(key) && !bilingual(items.optString(i))))
+                    return key + "[" + i + "]";
+            }
+        }
+        for (String key : new String[]{"question", "explanation"}) {
+            boolean hasVi = !getField(obj, key + "Vi", key + "_vi").isEmpty();
+            boolean hasEn = !getField(obj, key + "En", key + "_en").isEmpty();
+            if (hasVi != hasEn || (!hasVi && !bilingual(getField(obj, key)))) return key + " (VI/EN)";
+        }
+        return null;
+    }
+
     public static ValidationResult validate(String jsonString) {
         return validate(jsonString, null, true);
     }
@@ -64,6 +96,12 @@ public class JsonQuestionValidator {
                     continue;
                 }
 
+                String invalid = invalidField(obj);
+                if (invalid != null) {
+                    errors.add((vietnamese ? "Câu thứ " : "Question #") + (i + 1)
+                            + (vietnamese ? " thiếu hoặc sai định dạng trường " : " missing or invalid field ") + invalid);
+                    continue;
+                }
                 // Check id
                 int id = -1;
                 if (!obj.has("id")) {
@@ -101,22 +139,6 @@ public class JsonQuestionValidator {
                             : "Question ID " + id + ": missing or empty 'subject'.");
                 }
 
-                // Check question Vi and En (support fallback legacy 'question')
-                String qVi = getField(obj, "questionVi", "question_vi", "question");
-                if (qVi.isEmpty()) {
-                    errors.add(vietnamese ? "Câu ID " + id + ": thiếu nội dung câu hỏi tiếng Việt."
-                            : "Question ID " + id + ": missing Vietnamese question text.");
-                }
-
-                String qEn = getField(obj, "questionEn", "question_en");
-                if (qEn.isEmpty() && obj.has("question")) {
-                    String[] split = splitLegacyBilingual(obj.optString("question", ""));
-                    qEn = split[1];
-                }
-                if (qEn.isEmpty()) {
-                    errors.add(vietnamese ? "Câu ID " + id + ": thiếu nội dung câu hỏi tiếng Anh."
-                            : "Question ID " + id + ": missing English question text.");
-                }
 
                 // Check options (support optionsVi/optionsEn or options)
                 JSONArray optViArr = getJsonArray(obj, "optionsVi", "options_vi");
@@ -182,14 +204,6 @@ public class JsonQuestionValidator {
                     }
                 }
 
-                // Check explanationVi and explanationEn (or explanation)
-                String expVi = getField(obj, "explanationVi", "explanation_vi");
-                String expEn = getField(obj, "explanationEn", "explanation_en");
-                String expSingle = getField(obj, "explanation");
-                if (expSingle.isEmpty() && expVi.isEmpty() && expEn.isEmpty()) {
-                    errors.add(vietnamese ? "Câu ID " + id + ": thiếu hoặc để trống phần giải thích."
-                            : "Question ID " + id + ": missing or empty 'explanation'.");
-                }
 
                 // Optional difficulty check
                 if (obj.has("difficulty") && !obj.isNull("difficulty")) {
