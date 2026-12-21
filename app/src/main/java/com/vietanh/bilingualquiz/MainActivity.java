@@ -1,37 +1,47 @@
 package com.vietanh.bilingualquiz;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.ui.AdminDashboardActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
+
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
+import com.vietanh.bilingualquiz.ui.TestConfigActivity;
 
 public class MainActivity extends Activity {
-    private static final String SETTINGS = "settings";
-    private static final String LANGUAGE_KEY = "vietnamese";
     private boolean vietnamese;
+    private QuestionRepository repository;
+    private TextView totalQuestionsText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        vietnamese = getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean(LANGUAGE_KEY, true);
+        vietnamese = LanguageSettings.isVietnamese(this);
+        repository = new QuestionRepository(this);
+
         getWindow().setStatusBarColor(AppUi.BACKGROUND);
         getWindow().setNavigationBarColor(AppUi.BACKGROUND);
         getWindow().getDecorView().setSystemUiVisibility(0);
+
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(AppUi.BACKGROUND);
@@ -40,6 +50,7 @@ public class MainActivity extends Activity {
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
+
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 10), AppUi.dp(this, 18), 0);
@@ -48,33 +59,40 @@ public class MainActivity extends Activity {
         LinearLayout centeredContent = new LinearLayout(this);
         centeredContent.setGravity(Gravity.CENTER_HORIZONTAL);
         centeredContent.addView(screen, new LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.ScrollView contentScroll = new android.widget.ScrollView(this);
+
+        ScrollView contentScroll = new ScrollView(this);
         contentScroll.setFillViewport(true);
         contentScroll.setClipToPadding(false);
         contentScroll.addView(centeredContent);
         page.addView(contentScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
+        // Header: Tiêu đề + Nút đổi ngôn ngữ VI/EN
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
         AppUi.add(titleBox, AppUi.text(this, "Bilingual Quiz", 26, AppUi.TEXT, true), 0);
         AppUi.add(titleBox, AppUi.text(this, vietnamese ? "Ứng dụng ôn tập trắc nghiệm" : "Bilingual Practice App", 13, AppUi.MUTED, false), 2);
-        Button language = AppUi.button(this, "VI / EN", false);
+
+
+        Button language = AppUi.button(this, vietnamese ? "VI / EN" : "EN / VI", false);
         language.setTextSize(12);
         language.setMinHeight(AppUi.dp(this, 42));
         language.setMinimumHeight(AppUi.dp(this, 42));
         language.setPadding(AppUi.dp(this, 10), AppUi.dp(this, 6), AppUi.dp(this, 10), AppUi.dp(this, 6));
         language.setContentDescription(vietnamese ? "Chuyển sang tiếng Anh" : "Switch to Vietnamese");
         language.setOnClickListener(view -> {
-            vietnamese = !vietnamese;
-            getSharedPreferences(SETTINGS, MODE_PRIVATE).edit().putBoolean(LANGUAGE_KEY, vietnamese).apply();
+            boolean currentVi = LanguageSettings.isVietnamese(this);
+            LanguageSettings.setVietnamese(this, !currentVi);
             recreate();
         });
+
         header.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
         header.addView(language, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AppUi.add(screen, header, 0);
 
+        // Hero Card
         LinearLayout hero = AppUi.card(this);
         GradientDrawable heroBackground = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.rgb(39, 63, 132), AppUi.BLUE});
@@ -82,35 +100,37 @@ public class MainActivity extends Activity {
         hero.setBackground(heroBackground);
         AppUi.add(hero, AppUi.text(this, vietnamese ? "Ôn tập thông minh" : "Study smarter", 25, Color.WHITE, true), 0);
         AppUi.add(hero, AppUi.text(this, vietnamese
-                ? "Hệ thống câu hỏi theo cấp học, hỗ trợ song ngữ Anh - Việt và xem giải thích chi tiết."
-                : "Practice by school level with bilingual English-Vietnamese support and detailed explanations.",
+                        ? "Hệ thống câu hỏi theo cấp học, hỗ trợ song ngữ Anh - Việt và xem giải thích chi tiết."
+                        : "Practice by school level with bilingual English-Vietnamese support and detailed explanations.",
                 14, Color.rgb(220, 233, 248), false), 8);
+
+        totalQuestionsText = AppUi.text(this, (vietnamese ? "Tổng số câu hỏi: " : "Total questions: ") + repository.getTotalQuestionCount(), 13, Color.rgb(220, 233, 248), true);
+        AppUi.add(hero, totalQuestionsText, 8);
+
         AppUi.add(screen, hero, 16);
 
+        // Danh sách cấp học
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Khám phá nổi bật" : "Discover feed", 20, AppUi.TEXT, true), 24);
-        AppUi.add(screen, AppUi.text(this, vietnamese ? "Bộ câu hỏi được quan tâm và ôn tập nhiều." : "Popular sets and recommended practice.", 13, AppUi.MUTED, false), 4);
-        addFeedCard(screen,
-                vietnamese ? "Phổ biến" : "Trending",
-                vietnamese ? "Bộ đề ôn tập Tiếng Anh lớp 5" : "Grade 5 English practice set",
-                vietnamese ? "Cơ bản · 25 câu hỏi · Nội dung minh họa" : "Basic · 25 questions · Sample content",
-                new int[]{Color.rgb(45, 90, 160), Color.rgb(31, 47, 82)}, 1, 5);
-        addFeedCard(screen,
-                vietnamese ? "Đề xuất cho bạn" : "Recommended",
-                vietnamese ? "Ôn tập từ vựng & Ngữ pháp THCS" : "Lower Secondary Vocabulary & Grammar",
-                vietnamese ? "Lớp 6–9 · 25 câu hỏi · Nội dung minh họa" : "Grades 6–9 · 25 questions · Sample content",
-                new int[]{Color.rgb(60, 50, 120), Color.rgb(31, 47, 82)}, 6, 9);
-        addFeedCard(screen,
-                vietnamese ? "Thử thách cao cấp" : "Advanced Challenge",
-                vietnamese ? "Luyện thi trắc nghiệm THPT Quốc gia" : "Upper Secondary National Exam Prep",
-                vietnamese ? "Lớp 10–12 · 25 câu hỏi · Nội dung minh họa" : "Grades 10–12 · 25 questions · Sample content",
-                new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)}, 10, 12);
-        // Keep the feature shortcuts low on the page, leaving the central area open for future content.
+        AppUi.add(screen, AppUi.text(this, vietnamese ? "Chọn cấp học để bắt đầu luyện tập." : "Choose a school level to start practising.", 13, AppUi.MUTED, false), 4);
+        addLevelCard(screen, vietnamese ? "Cấp tiểu học" : "Primary school", 1, 5,
+                new int[]{Color.rgb(45, 90, 160), Color.rgb(31, 47, 82)});
+        addLevelCard(screen, vietnamese ? "Cấp trung học cơ sở" : "Lower secondary school", 6, 9,
+                new int[]{Color.rgb(60, 50, 120), Color.rgb(31, 47, 82)});
+        addLevelCard(screen, vietnamese ? "Cấp trung học phổ thông" : "Upper secondary school", 10, 12,
+                new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)});
+
+        // Bottom Bar: Đã kích hoạt đầy đủ Thi thử và Admin
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        addFeatureTile(bottomBar, vietnamese ? "Cấp học" : "Levels", vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
-        addFeatureTile(bottomBar, vietnamese ? "Thi thử" : "Mock test", vietnamese ? "Luyện tập" : "Practice", Color.rgb(255, 177, 92), view -> showLevelDialog());
-        addFeatureTile(bottomBar, vietnamese ? "Thống kê" : "Analytics", vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
-        addFeatureTile(bottomBar, "Admin", vietnamese ? "Quản trị" : "Administration", Color.rgb(180, 140, 255), view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
+        addFeatureTile(bottomBar, "📚", vietnamese ? "Cấp học" : "Levels",
+                vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
+        addFeatureTile(bottomBar, "📝", vietnamese ? "Thi thử" : "Mock test",
+                vietnamese ? "Tính giờ" : "Timed", Color.rgb(255, 177, 92), view -> startActivity(new Intent(this, TestConfigActivity.class)));
+        addFeatureTile(bottomBar, "📊", vietnamese ? "Thống kê" : "Analytics",
+                vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
+        addFeatureTile(bottomBar, "🛡", "Admin",
+                vietnamese ? "Quản trị" : "Administration", Color.rgb(180, 140, 255), view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
+
         bottomBar.setPadding(AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 6));
         GradientDrawable barBackground = AppUi.background(this, AppUi.SURFACE, 20);
         barBackground.setStroke(AppUi.dp(this, 1), AppUi.BORDER);
@@ -118,22 +138,35 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         barParams.setMargins(AppUi.dp(this, 12), 0, AppUi.dp(this, 12), AppUi.dp(this, 8));
         page.addView(bottomBar, barParams);
+
         setContentView(page);
         page.requestApplyInsets();
     }
 
-    private void addFeatureTile(LinearLayout row, String title, String subtitle, int accent, android.view.View.OnClickListener listener) {
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (LanguageSettings.isVietnamese(this) != vietnamese) {
+            recreate();
+        } else if (repository != null && totalQuestionsText != null) {
+            totalQuestionsText.setText((vietnamese ? "Tổng số câu hỏi: " : "Total questions: ") + repository.getTotalQuestionCount());
+        }
+    }
+
+    private void addFeatureTile(LinearLayout row, String symbol, String title, String subtitle, int accent, View.OnClickListener listener) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setPadding(AppUi.dp(this, 2), AppUi.dp(this, 4), AppUi.dp(this, 2), AppUi.dp(this, 3));
         tile.setMinimumHeight(AppUi.dp(this, 56));
-        tile.setFocusable(true);
-        tile.setClickable(true);
+        boolean available = listener != null;
+        tile.setEnabled(available);
+        tile.setFocusable(available);
+        tile.setAlpha(available ? 1f : 0.55f);
         tile.setContentDescription(title + ", " + subtitle);
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(AppUi.LIGHT_BLUE), null, null));
         TextView icon = new TextView(this);
-        icon.setText(featureIcon(title));
+        icon.setText(symbol);
         icon.setTextSize(23);
         icon.setTypeface(null, Typeface.BOLD);
         icon.setTextColor(accent);
@@ -142,77 +175,33 @@ public class MainActivity extends Activity {
         TextView label = AppUi.text(this, title, 11, AppUi.TEXT, true);
         label.setGravity(Gravity.CENTER);
         tile.addView(label);
-        tile.setOnClickListener(listener);
+        if (available) tile.setOnClickListener(listener);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         params.leftMargin = AppUi.dp(this, 5);
         params.rightMargin = AppUi.dp(this, 5);
         row.addView(tile, params);
     }
 
-    /** Adds a compact discovery card; its content is a visual placeholder until real sets are connected. */
-    private void addFeedCard(LinearLayout parent, String label, String title, String detail,
-                             int[] colors, int firstGrade, int lastGrade) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 16), AppUi.dp(this, 18), AppUi.dp(this, 15));
-        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        background.setCornerRadius(AppUi.dp(this, 20));
-        card.setBackground(background);
-        card.setElevation(AppUi.dp(this, 3));
+    private void addLevelCard(LinearLayout parent, String title, int first, int last, int[] colors) {
+        LinearLayout card = AppUi.card(this);
+        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        shape.setCornerRadius(AppUi.dp(this, 20));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(AppUi.LIGHT_BLUE), shape, null));
+        card.setMinimumHeight(AppUi.dp(this, 108));
+        card.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView marker = AppUi.text(this, feedIcon(label), 22, Color.WHITE, true);
-        marker.setGravity(Gravity.CENTER);
-        topRow.addView(marker, new LinearLayout.LayoutParams(AppUi.dp(this, 34), AppUi.dp(this, 34)));
-        TextView badge = AppUi.text(this, label.toUpperCase(), 11, Color.WHITE, true);
-        badge.setLetterSpacing(0.08f);
-        badge.setGravity(Gravity.CENTER_VERTICAL);
-        topRow.addView(badge, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView arrow = AppUi.text(this, "›", 25, Color.WHITE, true);
-        arrow.setGravity(Gravity.CENTER);
-        topRow.addView(arrow, new LinearLayout.LayoutParams(AppUi.dp(this, 26), AppUi.dp(this, 34)));
-        card.addView(topRow);
-        TextView heading = AppUi.text(this, title, 20, Color.WHITE, true);
-        AppUi.add(card, heading, 12);
-        TextView description = AppUi.text(this, vietnamese ? "Luyện tập theo chủ đề, xem kết quả và cải thiện từng ngày." : "Practice by topic, review results and improve every day.", 13, Color.rgb(241, 246, 255), false);
-        AppUi.add(card, description, 5);
-        TextView details = AppUi.text(this, detail, 13, Color.rgb(226, 237, 255), false);
-        AppUi.add(card, details, 10);
-
-        Button open = AppUi.button(this, vietnamese ? "Xem bộ đề" : "View set", true);
-        open.setTextSize(13);
-        open.setTextColor(Color.WHITE);
-        open.setMinHeight(AppUi.dp(this, 40));
-        open.setMinimumHeight(AppUi.dp(this, 40));
-        open.setPadding(AppUi.dp(this, 14), AppUi.dp(this, 5), AppUi.dp(this, 14), AppUi.dp(this, 5));
-        open.setOnClickListener(view -> {
-            showLevelDialog();
-        });
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        buttonParams.gravity = Gravity.END;
-        buttonParams.topMargin = AppUi.dp(this, 13);
-        card.addView(open, buttonParams);
+        String range = (vietnamese ? "Lớp " : "Grades ") + first + "–" + last;
+        AppUi.add(card, AppUi.text(this, title, 20, Color.WHITE, true), 0);
+        AppUi.add(card, AppUi.text(this, range, 14, Color.rgb(226, 237, 255), false), 6);
+        card.setContentDescription(title + ", " + range);
+        card.setFocusable(true);
+        card.setOnClickListener(view -> openGradeSelection(title, first, last));
         AppUi.add(parent, card, 12);
     }
 
-    private String feedIcon(String label) {
-        if (label.equals("Phổ biến") || label.equals("Trending")) return "★";
-        if (label.equals("Đề xuất cho bạn") || label.equals("Recommended")) return "✦";
-        return "⚡";
-    }
-
-    private String featureIcon(String title) {
-        if (title.equals("Cấp học") || title.equals("Levels")) return "📚";
-        if (title.equals("Thi thử") || title.equals("Mock test")) return "📝";
-        if (title.equals("Thống kê") || title.equals("Analytics")) return "📊";
-        return "🛡️";
-    }
-
     private void showLevelDialog() {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout container = AppUi.card(this);
         container.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18));
         AppUi.add(container, AppUi.text(this, vietnamese ? "Chọn cấp học" : "Choose level", 23, AppUi.TEXT, true), 0);
@@ -223,14 +212,14 @@ public class MainActivity extends Activity {
         dialog.setContentView(container);
         dialog.show();
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             int screenWidth = getResources().getDisplayMetrics().widthPixels;
             int dialogWidth = Math.min(AppUi.dp(this, 360), screenWidth - AppUi.dp(this, 40));
             dialog.getWindow().setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
 
-    private void addDialogOption(LinearLayout root, android.app.Dialog dialog, String name, String subtitle, int color, int first, int last) {
+    private void addDialogOption(LinearLayout root, Dialog dialog, String name, String subtitle, int color, int first, int last) {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.HORIZONTAL);
         item.setGravity(Gravity.CENTER_VERTICAL);
@@ -250,13 +239,16 @@ public class MainActivity extends Activity {
         item.addView(arrow, new LinearLayout.LayoutParams(AppUi.dp(this, 24), AppUi.dp(this, 24)));
         item.setOnClickListener(view -> {
             dialog.dismiss();
-            Intent intent = new Intent(this, GradeSelectionActivity.class);
-            intent.putExtra("level", name);
-            intent.putExtra("firstGrade", first);
-            intent.putExtra("lastGrade", last);
-            startActivity(intent);
+            openGradeSelection(name, first, last);
         });
         AppUi.add(root, item, 10);
     }
 
+    private void openGradeSelection(String level, int first, int last) {
+        Intent intent = new Intent(this, GradeSelectionActivity.class);
+        intent.putExtra("level", level);
+        intent.putExtra("firstGrade", first);
+        intent.putExtra("lastGrade", last);
+        startActivity(intent);
+    }
 }

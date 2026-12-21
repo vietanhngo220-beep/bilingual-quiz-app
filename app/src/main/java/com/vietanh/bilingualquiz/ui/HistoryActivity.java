@@ -1,6 +1,8 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.widget.Button;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.view.View;
@@ -77,22 +79,34 @@ public class HistoryActivity extends Activity {
         SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
         QuizDbHelper database = new QuizDbHelper(this);
         try (Cursor history = database.getAttemptHistory(selectedGrade)) {
-            int attemptNumber = history.getCount();
+
             while (history.moveToNext()) {
                 LinearLayout card = AppUi.card(this);
-                String date = dateFormat.format(new Date(history.getLong(3)));
-                AppUi.add(card, AppUi.text(this,
-                        (vi ? "Lần " : "Attempt ") + attemptNumber + " · "
-                                + (vi ? "Lớp " : "Grade ") + history.getInt(0),
+                long id = history.getLong(history.getColumnIndexOrThrow("id"));
+                String date = dateFormat.format(new Date(history.getLong(history.getColumnIndexOrThrow("created_at"))));
+                String type = history.getString(history.getColumnIndexOrThrow("attempt_type"));
+                String label = "exam".equals(type) ? (vi ? "Thi thử" : "Mock exam")
+                        : "practice".equals(type) ? (vi ? "Luyện tập" : "Practice")
+                        : (vi ? "Lượt cũ" : "Earlier attempt");
+                int grade = history.getInt(history.getColumnIndexOrThrow("grade"));
+                int correct = history.getInt(history.getColumnIndexOrThrow("score"));
+                int total = history.getInt(history.getColumnIndexOrThrow("total"));
+                AppUi.add(card, AppUi.text(this, label + (vi ? " · Lớp " : " · Grade ") + grade,
                         14, AppUi.BLUE, true), 0);
-                AppUi.add(card, AppUi.text(this,
-                        (vi ? "Điểm: " : "Score: ") + history.getInt(1) + "/" + history.getInt(2),
-                        24, AppUi.TEXT, true), 10);
-                AppUi.add(card, AppUi.text(this,
-                        (vi ? "Thời gian: " : "Time: ") + date,
-                        14, AppUi.MUTED, false), 8);
+                AppUi.add(card, AppUi.text(this, String.format(Locale.US, "%.1f/10  ·  %d/%d",
+                        total > 0 ? 10.0 * correct / total : 0, correct, total), 22, AppUi.TEXT, true), 10);
+                AppUi.add(card, AppUi.text(this, date, 14, AppUi.MUTED, false), 8);
+                if (history.getInt(history.getColumnIndexOrThrow("has_answers")) != 0) {
+                    Button review = AppUi.button(this, vi ? "Xem chi tiết" : "Review", false);
+                    review.setOnClickListener(v -> startActivity(new Intent(this, ReviewActivity.class)
+                            .putExtra("attemptId", id)));
+                    AppUi.add(card, review, 12);
+                } else {
+                    AppUi.add(card, AppUi.text(this, vi ? "Lượt này chỉ lưu điểm." : "Only the score was saved.",
+                            14, AppUi.MUTED, false), 10);
+                }
                 AppUi.add(historyList, card, 12);
-                attemptNumber--;
+
             }
             if (history.getCount() == 0) {
                 LinearLayout empty = AppUi.card(this);

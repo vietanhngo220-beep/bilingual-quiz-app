@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Bilingual Quiz</string>
+    <string name="nav_back">Back</string>
+    <string name="submit">Submit</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="explanation">Detailed Explanation</string>
+    <string name="correct_answer">Correct answer: </string>
+    <string name="statistics">Statistics</string>
+    <string name="wrong_questions">Wrong questions</string>
+    <string name="review">Review</string>
+</resources>

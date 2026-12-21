@@ -152,7 +152,7 @@ public class WrongQuestionsActivity extends Activity {
                     && Objects.equals(source.questionEn, cursor.getString(3))
                     && (Objects.equals(source.getCorrectAnswer(true), cursor.getString(5))
                         || Objects.equals(source.getCorrectAnswer(false), cursor.getString(6))
-                        || Objects.equals(source.getCorrectAnswer(), cursor.getString(4))
+                        || Objects.equals(source.getCorrectAnswer(true) + " / " + source.getCorrectAnswer(false), cursor.getString(4))
                         || Objects.equals(source.getCorrectAnswer(true), cursor.getString(4))
                         || Objects.equals(source.getCorrectAnswer(false), cursor.getString(4)))) {
                 String explanation = source.getExplanation(vi);
@@ -181,7 +181,7 @@ public class WrongQuestionsActivity extends Activity {
                     && Objects.equals(source.questionVi, cursor.getString(2))
                     && Objects.equals(source.questionEn, cursor.getString(3))
                     && legacy != null
-                    && (legacy.equals(source.getCorrectAnswer())
+                    && (legacy.equals(source.getCorrectAnswer(true) + " / " + source.getCorrectAnswer(false))
                             || legacy.equals(source.getCorrectAnswer(true))
                             || legacy.equals(source.getCorrectAnswer(false)))) {
                 return source.getCorrectAnswer(vi);

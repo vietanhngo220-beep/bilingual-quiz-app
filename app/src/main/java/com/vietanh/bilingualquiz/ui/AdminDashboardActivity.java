@@ -40,6 +40,25 @@ public class AdminDashboardActivity extends Activity {
     private SharedPreferences settings;
     private LinearLayout metrics;
     private int grade;
+    private static boolean unlocked;
+
+    static boolean isUnlocked() { return unlocked; }
+
+    @Override protected void onDestroy() {
+        unlocked = false;
+        super.onDestroy();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (metrics == null) return;
+        if (vi != LanguageSettings.isVietnamese(this)) {
+            vi = !vi;
+            showDashboard();
+        } else {
+            refresh();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -87,6 +106,7 @@ public class AdminDashboardActivity extends Activity {
                             getSystemService(android.view.inputmethod.InputMethodManager.class);
                     if (keyboard != null) keyboard.hideSoftInputFromWindow(pin.getWindowToken(), 0);
                     dialog.dismiss();
+                    unlocked = true;
                     showDashboard();
                 } else {
                     pin.setError(setup ? label("Không lưu được PIN.", "Could not save the PIN.")
@@ -136,19 +156,18 @@ public class AdminDashboardActivity extends Activity {
         LinearLayout screen = AppUi.screen(this, label("Dashboard thống kê", "Stats Dashboard"), true);
         LinearLayout modules = new LinearLayout(this);
         modules.setOrientation(LinearLayout.HORIZONTAL);
-        for (String name : new String[]{label("Quản lý câu hỏi", "Questions"),
-                label("Cấu hình thi thử", "Mock Exam Config")}) {
+        for (Class<?> target : new Class<?>[]{AdminActivity.class, AdminExamConfigActivity.class}) {
+            String name = target == AdminActivity.class ? label("Quản lý câu hỏi", "Questions")
+                    : label("Cấu hình thi thử", "Mock Exam Config");
             Button module = AppUi.button(this, name, false);
             module.setTextSize(13);
-            module.setEnabled(false);
-            module.setAlpha(0.6f);
+            module.setOnClickListener(v -> startActivity(new android.content.Intent(this, target)));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
             params.setMargins(AppUi.dp(this, 4), 0, AppUi.dp(this, 4), 0);
             modules.addView(module, params);
         }
         AppUi.add(screen, modules, 0);
-        AppUi.add(screen, AppUi.text(this, label("Hai mục trên chưa được tích hợp.",
-                "These two modules are not yet integrated."), 13, AppUi.MUTED, false), 8);
+
         LinearLayout card = AppUi.card(this);
         AppUi.add(screen, card, 16);
         String[] grades = new String[13];
@@ -175,6 +194,7 @@ public class AdminDashboardActivity extends Activity {
         };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         filter.setAdapter(adapter);
+        filter.setSelection(grade);
         filter.setPopupBackgroundDrawable(AppUi.background(this, AppUi.SURFACE, 12));
         filter.setBackgroundTintList(ColorStateList.valueOf(AppUi.MUTED));
         AppUi.add(card, filter, 0);

@@ -55,7 +55,7 @@ public class RetryWrongQuestionActivity extends Activity {
         AppUi.add(screen, AppUi.text(this, vi ? question.questionVi : question.questionEn,
                 20, AppUi.TEXT, true), 12);
         choices = new RadioGroup(this);
-        for (int i = 0; i < question.options.length; i++) {
+        for (int i = 0; i < Question.OPTION_COUNT; i++) {
             RadioButton choice = new RadioButton(this);
             choice.setId(View.generateViewId());
             choice.setText(question.getOption(i, vi));
@@ -92,7 +92,8 @@ public class RetryWrongQuestionActivity extends Activity {
         String title = correct ? (vi ? "Chính xác!" : "Correct!") : (vi ? "Chưa đúng" : "Incorrect");
         String message = (correct ? (vi ? "Câu hỏi đã được xóa khỏi danh sách câu sai." : "Removed from wrong questions.")
                 : (vi ? "Câu hỏi vẫn được giữ lại để ôn tập thêm." : "The question stays for more practice."))
-                + "\n\n" + (vi ? "Đáp án đúng: " : "Correct answer: ") + question.getCorrectAnswer(vi);
+                + "\n\n" + (vi ? "Đáp án đúng: " : "Correct answer: ") + question.getCorrectAnswer(vi)
+                + "\n\n" + question.getExplanation(vi);
         new AlertDialog.Builder(this).setTitle(title).setMessage(message)
                 .setPositiveButton(vi ? "Đóng" : "Close", (dialog, which) -> finish()).show();
     }

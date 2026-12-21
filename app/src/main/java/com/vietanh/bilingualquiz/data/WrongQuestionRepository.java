@@ -1,6 +1,7 @@
 package com.vietanh.bilingualquiz.data;
 
 import android.content.ContentValues;
+import com.vietanh.bilingualquiz.model.Question;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 
@@ -21,6 +22,12 @@ public final class WrongQuestionRepository implements AutoCloseable {
 
     @Override public void close() {
         if (ownsHelper) helper.close();
+    }
+
+    public long saveWrongQuestion(Question q) {
+        return saveWrongQuestion(q.id, q.grade, q.questionVi, q.questionEn,
+                q.getCorrectAnswer(true), q.getCorrectAnswer(false),
+                q.getExplanation(true), q.getExplanation(false));
     }
 
     public void recordRetry(int questionId, int grade, boolean correct) {
