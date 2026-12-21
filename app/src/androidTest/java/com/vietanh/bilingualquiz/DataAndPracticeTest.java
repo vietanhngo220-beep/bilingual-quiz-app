@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
 import android.view.View;
 import android.widget.RadioButton;
-import android.widget.RadioGroup;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
@@ -17,9 +16,6 @@ import com.vietanh.bilingualquiz.model.ExamAnswer;
 import com.vietanh.bilingualquiz.model.Question;
 import com.vietanh.bilingualquiz.ui.QuizActivity;
 
-import org.hamcrest.Description;
-import org.hamcrest.Matcher;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -27,16 +23,6 @@ import org.junit.runner.RunWith;
 
 import java.util.List;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
-import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
-import static androidx.test.espresso.matcher.ViewMatchers.withParent;
-import static org.hamcrest.CoreMatchers.allOf;
-import static org.hamcrest.CoreMatchers.anyOf;
-import static org.hamcrest.CoreMatchers.instanceOf;
 
 @RunWith(AndroidJUnit4.class)
 public class DataAndPracticeTest {
@@ -49,22 +35,18 @@ public class DataAndPracticeTest {
         repository = new QuestionRepository(context);
     }
 
-    public static Matcher<View> withIndex(final Matcher<View> matcher, final int index) {
-        return new TypeSafeMatcher<View>() {
-            int currentIndex = 0;
-
-            @Override
-            public void describeTo(Description description) {
-                description.appendText("with index: ");
-                description.appendValue(index);
-                matcher.describeTo(description);
+    private static View findVisible(View view, Class<? extends View> type, String text) {
+        if (!view.isShown()) return null;
+        if (type.isInstance(view) && (text == null || (view instanceof android.widget.TextView
+                && text.contentEquals(((android.widget.TextView) view).getText())))) return view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findVisible(group.getChildAt(i), type, text);
+                if (found != null) return found;
             }
-
-            @Override
-            public boolean matchesSafely(View view) {
-                return matcher.matches(view) && currentIndex++ == index;
-            }
-        };
+        }
+        return null;
     }
 
     @Test
@@ -243,17 +225,22 @@ public class DataAndPracticeTest {
         intent.putExtra("grade", 8);
 
         try (ActivityScenario<QuizActivity> scenario = ActivityScenario.launch(intent)) {
-            // Click the first RadioButton choice (index 0)
-            onView(withIndex(allOf(isAssignableFrom(RadioButton.class), isDisplayed()), 0))
-                    .perform(click());
-
-            // Click submit button ("Nộp đáp án" or "Submit Answer")
-            onView(allOf(anyOf(withText("Nộp đáp án"), withText("Submit Answer")), isDisplayed()))
-                    .perform(click());
-
-            // Verify explanation header / container is displayed
-            onView(allOf(anyOf(withText("GIẢI THÍCH CHI TIẾT"), withText("DETAILED EXPLANATION")), isDisplayed()))
-                    .check(matches(isDisplayed()));
+            scenario.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView();
+                boolean vi = LanguageSettings.isVietnamese(activity);
+                Question first = repository.getQuestionsByGrade(8).get(0);
+                View option = findVisible(root, RadioButton.class, first.getOption(0, vi));
+                Assert.assertNotNull(option);
+                option.performClick();
+                Assert.assertTrue(((RadioButton) option).isChecked());
+                String label = vi ? "Nộp đáp án" : "Submit Answer";
+                View submit = findVisible(root, android.widget.Button.class, label);
+                Assert.assertNotNull(submit);
+                Assert.assertTrue(submit.performClick());
+                String header = vi ? "GIẢI THÍCH CHI TIẾT" : "DETAILED EXPLANATION";
+                Assert.assertNotNull(findVisible(root, android.widget.TextView.class, header));
+                Assert.assertNotNull(findVisible(root, android.widget.TextView.class, first.getExplanation(vi)));
+            });
         }
     }
 
