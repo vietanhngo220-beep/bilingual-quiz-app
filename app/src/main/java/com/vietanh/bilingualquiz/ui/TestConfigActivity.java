@@ -41,7 +41,23 @@ public class TestConfigActivity extends Activity {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
         applyAdminDefaults(selectedGrade);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        vi = LanguageSettings.isVietnamese(this);
+        refreshAdminConfig();
         render();
+    }
+
+    private boolean refreshAdminConfig() {
+        ExamConfigStorage.GradeExamConfig latest = ExamConfigStorage.getConfig(this, selectedGrade);
+        if (latest.defaultCount == adminConfig.defaultCount
+                && latest.defaultMinutes == adminConfig.defaultMinutes
+                && latest.isPublished == adminConfig.isPublished) return false;
+        applyAdminDefaults(selectedGrade);
+        return true;
     }
 
     private void applyAdminDefaults(int grade) {
@@ -204,6 +220,12 @@ public class TestConfigActivity extends Activity {
     }
 
     private void startExam() {
+        if (refreshAdminConfig()) {
+            render();
+            Toast.makeText(this, vi ? "Cấu hình đề vừa thay đổi. Vui lòng kiểm tra lại."
+                    : "Exam settings changed. Please review them.", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (!adminConfig.isPublished) {
             Toast.makeText(this, vi ? "Bộ đề lớp này đang bị Admin khóa, không thể thi thử!"
                     : "This grade's exam set is locked by Admin!", Toast.LENGTH_LONG).show();
