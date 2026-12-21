@@ -1,17 +1,25 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import com.vietanh.bilingualquiz.LanguageSettings;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
 public class GradeSelectionActivity extends Activity {
+    private boolean vi;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (vi != LanguageSettings.isVietnamese(this)) recreate();
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        boolean vi = getSharedPreferences("settings", MODE_PRIVATE)
-                .getBoolean("vietnamese", true);
+        vi = LanguageSettings.isVietnamese(this);
         int first = getIntent().getIntExtra("firstGrade", 1);
         int last = getIntent().getIntExtra("lastGrade", 5);
         LinearLayout screen = AppUi.screen(this, vi ? "Chọn lớp" : "Choose grade", true);

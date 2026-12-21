@@ -1,0 +1,7 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Luyện tập và ghi nhận kết quả" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+a[label="Chọn cấp học và lớp 1–12"];b[label="Lấy câu đang hiện theo lớp"];c[label="Có câu?" shape=diamond];d[label="Thông báo và quay lại" fillcolor="#FFF1D8"];e[label="Xem câu • Chọn VI/EN • Di chuyển"];f[label="Kiểm tra đáp án"];g[label="Lưu user_answers\nHiện kết quả và giải thích"];h[label="Sai?" shape=diamond];i[label="Lưu câu cần ôn"];j[label="Xác nhận nộp bài"];k[label="Ghi attempts (practice) và các câu bỏ trống\ntrong cùng giao dịch" fillcolor="#D6F5EC"];l[label="Xem đúng, sai, chưa làm"]
+a->b->c;c->d[label="Không"];c->e[label="Có"];e->f[label="Nộp đáp án"];f->g->h;h->i[label="Có"];h->e[label="Không"];i->e;e->j[label="Kết thúc"];j->e[label="Tiếp tục"];j->k[label="Nộp"];k->l
+}

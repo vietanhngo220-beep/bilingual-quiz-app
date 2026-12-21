@@ -1,0 +1,7 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Thi thử và tự nộp" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+a[label="Chọn lớp, độ khó, số câu và thời gian"];b[label="Đề công khai và còn câu?" shape=diamond];c[label="Khóa nút bắt đầu" fillcolor="#FFF1D8"];d[label="Giới hạn số câu theo kho • Trộn đề không trùng ID"];e[label="Bắt đầu phiên • Tính hạn nộp"];f[label="Hết giờ?" shape=diamond];g[label="Chọn đáp án, chuyển câu hoặc đánh dấu"];h[label="Xác nhận nộp?" shape=diamond];i[label="Tự nộp" fillcolor="#FFE2D6"];j[label="Chặn nộp lặp • Chấm điểm"];k[label="Lưu lượt thi, chi tiết và câu cần ôn" fillcolor="#D6F5EC"];l[label="Kết quả → Xem lại"]
+a->b;b->c[label="Không"];c->a[label="Đổi bộ lọc"];b->d[label="Có"];d->e->f;f->g[label="Còn giờ"];g->h;h->f[label="Chưa"];h->j[label="Nộp"];f->i[label="Có"];i->j;j->k->l;e->i[style=dashed label="Đến hạn khi chạy nền*"];note[shape=note label="* Khi tiến trình còn hoạt động.\nKhi quay lại, kiểm tra lại hạn nộp."];i->note[style=dotted arrowhead=none]
+}

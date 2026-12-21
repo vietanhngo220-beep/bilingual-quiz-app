@@ -2,7 +2,9 @@ package com.vietanh.bilingualquiz.model;
 
 import java.util.Arrays;
 
-/** Shared data structure for every bilingual multiple-choice question. */
+/**
+ * Shared data structure for every bilingual multiple-choice question with separate VI/EN fields and difficulty level.
+ */
 public class Question {
     public static final int OPTION_COUNT = 4;
 
@@ -11,52 +13,83 @@ public class Question {
     public String subject;
     public String questionVi;
     public String questionEn;
-    public String[] options;
+    public String[] optionsVi = new String[OPTION_COUNT];
+    public String[] optionsEn = new String[OPTION_COUNT];
     public int correctIndex;
-    public String explanation;
+    public String explanationVi;
+    public String explanationEn;
+    public String difficulty = "medium";
+    public boolean isHidden;
 
     public Question() {
-        options = new String[OPTION_COUNT];
+        Arrays.fill(optionsVi, "");
+        Arrays.fill(optionsEn, "");
+        isHidden = false;
+        difficulty = "medium";
     }
 
-    public Question(int id, int grade, String subject, String questionVi,
-                    String questionEn, String[] options, int correctIndex,
-                    String explanation) {
+    public Question(int id, int grade, String subject, String questionVi, String questionEn,
+                    String[] optionsVi, String[] optionsEn, int correctIndex,
+                    String explanationVi, String explanationEn, boolean isHidden) {
+        this(id, grade, subject, questionVi, questionEn, optionsVi, optionsEn, correctIndex, explanationVi, explanationEn, "medium", isHidden);
+    }
+
+    public Question(int id, int grade, String subject, String questionVi, String questionEn,
+                    String[] optionsVi, String[] optionsEn, int correctIndex,
+                    String explanationVi, String explanationEn, String difficulty, boolean isHidden) {
         this.id = id;
         this.grade = grade;
         this.subject = subject;
         this.questionVi = questionVi;
         this.questionEn = questionEn;
-        this.options = options == null ? new String[OPTION_COUNT] : options;
+        this.optionsVi = optionsVi != null ? optionsVi : new String[OPTION_COUNT];
+        this.optionsEn = optionsEn != null ? optionsEn : new String[OPTION_COUNT];
         this.correctIndex = correctIndex;
-        this.explanation = explanation;
+        this.explanationVi = explanationVi;
+        this.explanationEn = explanationEn;
+        this.difficulty = normalizeDifficulty(difficulty);
+        this.isHidden = isHidden;
+    }
+
+    public static String normalizeDifficulty(String raw) {
+        if (raw == null) return "medium";
+        String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if (lower.equals("easy") || lower.equals("de") || lower.equals("dễ") || lower.equals("de~")) {
+            return "easy";
+        }
+        if (lower.equals("hard") || lower.equals("kho") || lower.equals("khó")) {
+            return "hard";
+        }
+        return "medium";
     }
 
     public boolean isCorrect(int selectedIndex) {
         return selectedIndex >= 0 && selectedIndex == correctIndex;
     }
 
-    public String getCorrectAnswer() {
-        if (options == null || correctIndex < 0 || correctIndex >= options.length) {
-            return "";
-        }
-        return options[correctIndex];
-    }
-
-    /** Returns the option in the selected language for the current sample/data format. */
-    public String getOption(int index, boolean vietnamese) {
-        if (options == null || index < 0 || index >= options.length || options[index] == null) {
-            return "";
-        }
-        String[] parts = options[index].split("\\s*/\\s*", 2);
-        if (parts.length < 2) {
-            return options[index];
-        }
-        return vietnamese ? parts[0].trim() : parts[1].trim();
-    }
-
     public String getCorrectAnswer(boolean vietnamese) {
-        return getOption(correctIndex, vietnamese);
+        if (correctIndex < 0 || correctIndex >= OPTION_COUNT) return "";
+        return vietnamese ? optionsVi[correctIndex] : optionsEn[correctIndex];
+    }
+
+    public String getOption(int index, boolean vietnamese) {
+        if (index < 0 || index >= OPTION_COUNT) return "";
+        String opt = vietnamese ? optionsVi[index] : optionsEn[index];
+        if (opt == null || opt.trim().isEmpty()) {
+            opt = vietnamese ? optionsEn[index] : optionsVi[index];
+        }
+        return opt != null ? opt : "";
+    }
+
+    public String getExplanation(boolean vietnamese) {
+        String exp = vietnamese ? explanationVi : explanationEn;
+        if (exp == null || exp.trim().isEmpty()) {
+            exp = vietnamese ? explanationEn : explanationVi;
+        }
+        if (exp == null || exp.trim().isEmpty()) {
+            return vietnamese ? "Chưa có giải thích chi tiết cho câu hỏi này." : "No detailed explanation available for this question.";
+        }
+        return exp;
     }
 
     @Override
@@ -65,8 +98,11 @@ public class Question {
                 "id=" + id +
                 ", grade=" + grade +
                 ", subject='" + subject + '\'' +
-                ", options=" + Arrays.toString(options) +
+                ", optionsVi=" + Arrays.toString(optionsVi) +
+                ", optionsEn=" + Arrays.toString(optionsEn) +
                 ", correctIndex=" + correctIndex +
+                ", difficulty='" + difficulty + '\'' +
+                ", isHidden=" + isHidden +
                 '}';
     }
 }

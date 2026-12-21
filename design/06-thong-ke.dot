@@ -1,0 +1,7 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Thống kê, lịch sử và ôn lại" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+a[label="Chọn tất cả hoặc một lớp"];b[label="Tổng hợp attempts và wrong_questions"];c[label="Có lượt làm?" shape=diamond];d[label="Hiển thị trạng thái trống"];e[label="Điểm, số lượt, tỷ lệ đúng và biểu đồ"];f[label="Lịch sử"];g[label="Xem chi tiết nếu có exam_answers"];h[label="Câu cần ôn • Theo lớp và mã câu"];i[label="Câu gốc còn khớp?" shape=diamond];j[label="Xem dữ liệu đã lưu\nCho phép xác nhận bỏ khỏi danh sách"];k[label="Làm lại"];l[label="Đúng?" shape=diamond];m[label="Xóa đúng cặp lớp và mã câu" fillcolor="#D6F5EC"];n[label="Giữ lại để ôn tiếp" fillcolor="#FFF1D8"]
+a->b->c;c->d[label="Không"];c->e[label="Có"];e->f->g;{d e}->h;h->i;i->j[label="Không"];i->k[label="Có"];k->l;l->m[label="Có"];l->n[label="Không"];{m n}->h[style=dashed label="Làm mới"]
+}

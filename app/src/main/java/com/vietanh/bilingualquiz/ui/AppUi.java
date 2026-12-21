@@ -17,7 +17,9 @@ public final class AppUi {
     // Dark study dashboard palette inspired by Material 3 surfaces and vibrant accents.
     public static final int BACKGROUND = Color.rgb(10, 17, 35);
     public static final int SURFACE = Color.rgb(19, 29, 53);
-    public static final int BLUE = Color.rgb(76, 124, 255);
+    public static final int BLUE = Color.rgb(132, 177, 255);
+    public static final int SCORE_PANEL = Color.rgb(35, 70, 145);
+    public static final int ERROR = Color.rgb(255, 157, 149);
     public static final int TEXT = Color.rgb(244, 247, 255);
     public static final int MUTED = Color.rgb(157, 170, 200);
     public static final int BORDER = Color.rgb(40, 56, 89);
@@ -158,8 +160,8 @@ public final class AppUi {
         button.setMinimumWidth(0);
         button.setMinHeight(dp(context, 54));
         button.setMinimumHeight(dp(context, 54));
-        button.setPadding(dp(context, 16), dp(context, 12),
-                dp(context, 16), dp(context, 12));
+        int side = dp(context, context.getResources().getConfiguration().screenWidthDp < 380 ? 8 : 14);
+        button.setPadding(side, dp(context, 12), side, dp(context, 12));
         GradientDrawable shape = background(context, primary ? BLUE : LIGHT_BLUE, 14);
         int ripple = primary ? Color.argb(60, 255, 255, 255) : Color.argb(45, 120, 150, 255);
         button.setStateListAnimator(null);

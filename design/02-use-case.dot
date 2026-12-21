@@ -1,0 +1,12 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Các chức năng theo vai trò" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+rankdir=LR;edge[dir=none]
+student[label="Người học" fillcolor="#C9E7FF"];admin[label="Quản trị viên" fillcolor="#CFEEE4"]
+node[shape=ellipse style=filled]
+subgraph cluster_app {label="Bilingual Quiz";color="#B6CAE1";style=rounded
+a[label="Chọn lớp và luyện tập"];b[label="Thi thử, đánh dấu và nộp bài"];c[label="Xem điểm và lời giải"];d[label="Xem lịch sử, lọc thống kê"];e[label="Ôn lại câu sai hoặc bỏ trống"];f[label="Chuyển VI / EN"];g[label="Xác thực và khóa phiên PIN"];h[label="Xem Dashboard theo lớp"];i[label="Tìm, thêm, sửa, ẩn, xóa câu"];j[label="Nhập và xuất JSON"];k[label="Đặt số câu, thời gian, công khai đề"]
+}
+student->{a b c d e f};admin->{f g h i j k}
+}

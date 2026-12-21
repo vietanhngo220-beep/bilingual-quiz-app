@@ -1,0 +1,7 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Phiên quản trị cục bộ" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+a[label="Mở Admin"];b[label="Đã có PIN?" shape=diamond];c[label="Tạo và xác nhận 6–12 chữ số"];d[label="Nhập PIN"];e[label="Hợp lệ?" shape=diamond];f[label="Dashboard • Lọc theo lớp" fillcolor="#D6F5EC"];g[label="Quản lý câu hỏi"];h[label="Cấu hình đề"];i[label="Kiểm tra trường, ID, 4 lựa chọn\nvà nội dung VI/EN"];j[label="Ghi SQLite"];k[label="Giới hạn theo số câu đang hiện\nThời lượng 1–180 phút"];l[label="Lưu cấu hình theo lớp"];m[label="Khóa và thoát"];n[label="Xuất JSON gồm cả câu ẩn" shape=note]
+a->b;b->c[label="Chưa"];b->d[label="Có"];{c d}->e;e->b[label="Sai"];e->f[label="Đúng"];f->{g h m};g->i[label="Thêm / sửa / nhập"];g->j[label="Ẩn / hiện / xóa"];g->n;i->j[label="Hợp lệ"];i->g[label="Báo lỗi"];h->k;k->l[label="Hợp lệ"];k->h[label="Báo lỗi"]
+}

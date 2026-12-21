@@ -1,36 +1,47 @@
 package com.vietanh.bilingualquiz;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.vietanh.bilingualquiz.data.QuestionRepository;
+import com.vietanh.bilingualquiz.ui.AdminDashboardActivity;
 import com.vietanh.bilingualquiz.ui.AppUi;
 import com.vietanh.bilingualquiz.ui.GradeSelectionActivity;
+
 import com.vietanh.bilingualquiz.ui.StatisticsActivity;
+import com.vietanh.bilingualquiz.ui.TestConfigActivity;
 
 public class MainActivity extends Activity {
-    private static final String SETTINGS = "settings";
-    private static final String LANGUAGE_KEY = "vietnamese";
     private boolean vietnamese;
+    private QuestionRepository repository;
+    private TextView totalQuestionsText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        vietnamese = getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean(LANGUAGE_KEY, true);
+        vietnamese = LanguageSettings.isVietnamese(this);
+        repository = new QuestionRepository(this);
+
         getWindow().setStatusBarColor(AppUi.BACKGROUND);
         getWindow().setNavigationBarColor(AppUi.BACKGROUND);
         getWindow().getDecorView().setSystemUiVisibility(0);
+
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(AppUi.BACKGROUND);
@@ -39,6 +50,7 @@ public class MainActivity extends Activity {
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
+
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 10), AppUi.dp(this, 18), 0);
@@ -47,33 +59,40 @@ public class MainActivity extends Activity {
         LinearLayout centeredContent = new LinearLayout(this);
         centeredContent.setGravity(Gravity.CENTER_HORIZONTAL);
         centeredContent.addView(screen, new LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.ScrollView contentScroll = new android.widget.ScrollView(this);
+
+        ScrollView contentScroll = new ScrollView(this);
         contentScroll.setFillViewport(true);
         contentScroll.setClipToPadding(false);
         contentScroll.addView(centeredContent);
         page.addView(contentScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
+        // Header: Tiêu đề + Nút đổi ngôn ngữ VI/EN
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
         AppUi.add(titleBox, AppUi.text(this, "Bilingual Quiz", 26, AppUi.TEXT, true), 0);
         AppUi.add(titleBox, AppUi.text(this, vietnamese ? "Ứng dụng ôn tập trắc nghiệm" : "Bilingual Practice App", 13, AppUi.MUTED, false), 2);
-        Button language = AppUi.button(this, "VI / EN", false);
+
+
+        Button language = AppUi.button(this, vietnamese ? "VI / EN" : "EN / VI", false);
         language.setTextSize(12);
         language.setMinHeight(AppUi.dp(this, 42));
         language.setMinimumHeight(AppUi.dp(this, 42));
         language.setPadding(AppUi.dp(this, 10), AppUi.dp(this, 6), AppUi.dp(this, 10), AppUi.dp(this, 6));
         language.setContentDescription(vietnamese ? "Chuyển sang tiếng Anh" : "Switch to Vietnamese");
         language.setOnClickListener(view -> {
-            vietnamese = !vietnamese;
-            getSharedPreferences(SETTINGS, MODE_PRIVATE).edit().putBoolean(LANGUAGE_KEY, vietnamese).apply();
+            boolean currentVi = LanguageSettings.isVietnamese(this);
+            LanguageSettings.setVietnamese(this, !currentVi);
             recreate();
         });
+
         header.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
         header.addView(language, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AppUi.add(screen, header, 0);
 
+        // Hero Card
         LinearLayout hero = AppUi.card(this);
         GradientDrawable heroBackground = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.rgb(39, 63, 132), AppUi.BLUE});
@@ -81,11 +100,16 @@ public class MainActivity extends Activity {
         hero.setBackground(heroBackground);
         AppUi.add(hero, AppUi.text(this, vietnamese ? "Ôn tập thông minh" : "Study smarter", 25, Color.WHITE, true), 0);
         AppUi.add(hero, AppUi.text(this, vietnamese
-                ? "Hệ thống câu hỏi theo cấp học, hỗ trợ song ngữ Anh - Việt và xem giải thích chi tiết."
-                : "Practice by school level with bilingual English-Vietnamese support and detailed explanations.",
+                        ? "Hệ thống câu hỏi theo cấp học, hỗ trợ song ngữ Anh - Việt và xem giải thích chi tiết."
+                        : "Practice by school level with bilingual English-Vietnamese support and detailed explanations.",
                 14, Color.rgb(220, 233, 248), false), 8);
+
+        totalQuestionsText = AppUi.text(this, questionCountLabel(), 13, Color.rgb(220, 233, 248), true);
+        AppUi.add(hero, totalQuestionsText, 8);
+
         AppUi.add(screen, hero, 16);
 
+        // Danh sách cấp học
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Khám phá nổi bật" : "Discover feed", 20, AppUi.TEXT, true), 24);
         AppUi.add(screen, AppUi.text(this, vietnamese ? "Chọn cấp học để bắt đầu luyện tập." : "Choose a school level to start practising.", 13, AppUi.MUTED, false), 4);
         addLevelCard(screen, vietnamese ? "Cấp tiểu học" : "Primary school", 1, 5,
@@ -94,14 +118,18 @@ public class MainActivity extends Activity {
                 new int[]{Color.rgb(60, 50, 120), Color.rgb(31, 47, 82)});
         addLevelCard(screen, vietnamese ? "Cấp trung học phổ thông" : "Upper secondary school", 10, 12,
                 new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)});
+
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        addFeatureTile(bottomBar, "📚", vietnamese ? "Cấp học" : "Levels", vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
+        addFeatureTile(bottomBar, "📚", vietnamese ? "Cấp học" : "Levels",
+                vietnamese ? "Lớp 1 - 12" : "Grades 1 - 12", Color.rgb(61, 205, 151), view -> showLevelDialog());
         addFeatureTile(bottomBar, "📝", vietnamese ? "Thi thử" : "Mock test",
-                vietnamese ? "Chưa khả dụng" : "Unavailable", Color.rgb(255, 177, 92), null);
-        addFeatureTile(bottomBar, "📊", vietnamese ? "Thống kê" : "Analytics", vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
-        addFeatureTile(bottomBar, "🕘", vietnamese ? "Lịch sử" : "History",
-                vietnamese ? "Chưa khả dụng" : "Unavailable", Color.rgb(180, 140, 255), null);
+                vietnamese ? "Tính giờ" : "Timed", Color.rgb(255, 177, 92), view -> startActivity(new Intent(this, TestConfigActivity.class)));
+        addFeatureTile(bottomBar, "📊", vietnamese ? "Thống kê" : "Analytics",
+                vietnamese ? "Kết quả" : "Results", AppUi.BLUE, view -> startActivity(new Intent(this, StatisticsActivity.class)));
+        addFeatureTile(bottomBar, "🛡", "Admin",
+                vietnamese ? "Quản trị" : "Administration", Color.rgb(180, 140, 255), view -> startActivity(new Intent(this, AdminDashboardActivity.class)));
+
         bottomBar.setPadding(AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 8), AppUi.dp(this, 6));
         GradientDrawable barBackground = AppUi.background(this, AppUi.SURFACE, 20);
         barBackground.setStroke(AppUi.dp(this, 1), AppUi.BORDER);
@@ -109,8 +137,24 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         barParams.setMargins(AppUi.dp(this, 12), 0, AppUi.dp(this, 12), AppUi.dp(this, 8));
         page.addView(bottomBar, barParams);
+
         setContentView(page);
         page.requestApplyInsets();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (LanguageSettings.isVietnamese(this) != vietnamese) {
+            recreate();
+        } else if (repository != null && totalQuestionsText != null) {
+            totalQuestionsText.setText(questionCountLabel());
+        }
+    }
+
+    private String questionCountLabel() {
+        return String.format(java.util.Locale.ROOT, vietnamese ? "Tổng số câu hỏi: %d" : "Total questions: %d",
+                repository.getTotalQuestionCount());
     }
 
     private void addFeatureTile(LinearLayout row, String symbol, String title, String subtitle, int accent, View.OnClickListener listener) {
@@ -131,7 +175,7 @@ public class MainActivity extends Activity {
         icon.setTypeface(null, Typeface.BOLD);
         icon.setTextColor(accent);
         icon.setGravity(Gravity.CENTER);
-        tile.addView(icon, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AppUi.dp(this, 30)));
+        tile.addView(icon, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView label = AppUi.text(this, title, 11, AppUi.TEXT, true);
         label.setGravity(Gravity.CENTER);
         tile.addView(label);
@@ -160,8 +204,8 @@ public class MainActivity extends Activity {
     }
 
     private void showLevelDialog() {
-        android.app.Dialog dialog = new android.app.Dialog(this);
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout container = AppUi.card(this);
         container.setPadding(AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18), AppUi.dp(this, 18));
         AppUi.add(container, AppUi.text(this, vietnamese ? "Chọn cấp học" : "Choose level", 23, AppUi.TEXT, true), 0);
@@ -172,14 +216,14 @@ public class MainActivity extends Activity {
         dialog.setContentView(container);
         dialog.show();
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             int screenWidth = getResources().getDisplayMetrics().widthPixels;
             int dialogWidth = Math.min(AppUi.dp(this, 360), screenWidth - AppUi.dp(this, 40));
             dialog.getWindow().setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
 
-    private void addDialogOption(LinearLayout root, android.app.Dialog dialog, String name, String subtitle, int color, int first, int last) {
+    private void addDialogOption(LinearLayout root, Dialog dialog, String name, String subtitle, int color, int first, int last) {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.HORIZONTAL);
         item.setGravity(Gravity.CENTER_VERTICAL);
@@ -203,7 +247,6 @@ public class MainActivity extends Activity {
         });
         AppUi.add(root, item, 10);
     }
-
 
     private void openGradeSelection(String level, int first, int last) {
         Intent intent = new Intent(this, GradeSelectionActivity.class);
