@@ -85,21 +85,8 @@ public class QuestionRepository {
     }
 
     private void syncDifficultyIfNeeded() {
-        if (!"1".equals(dbHelper.getMeta("difficulty_synced_v2")) && dbHelper.getAllQuestionRowCount() > 0) {
+        if (!"1".equals(dbHelper.getMeta("difficulty_synced_v3")) && dbHelper.getAllQuestionRowCount() > 0) {
             SQLiteDatabase db = dbHelper.getWritableDatabase();
-            boolean hasSpecificDifficulty = false;
-            try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM questions WHERE LOWER(TRIM(difficulty)) IN ('easy', 'hard')", null)) {
-                if (c.moveToFirst() && c.getInt(0) > 0) {
-                    hasSpecificDifficulty = true;
-                }
-            } catch (Exception ignored) {
-            }
-
-            if (hasSpecificDifficulty) {
-                dbHelper.setMeta("difficulty_synced_v2", "1");
-                dbHelper.setMeta("difficulty_synced", "1");
-                return;
-            }
 
             // Sync difficulty from JSON for existing rows only (NO INSERTS)
             try {
@@ -116,17 +103,16 @@ public class QuestionRepository {
                 JSONObject jsonObject = new JSONObject(sb.toString());
                 JSONArray jsonArray = jsonObject.getJSONArray("questions");
 
-                boolean jsonHasEasyOrHard = false;
+                boolean jsonHasEasy = false;
+                boolean jsonHasHard = false;
                 for (int i = 0; i < jsonArray.length(); i++) {
                     JSONObject obj = jsonArray.getJSONObject(i);
                     String diff = Question.normalizeDifficulty(obj.optString("difficulty", "medium"));
-                    if ("easy".equals(diff) || "hard".equals(diff)) {
-                        jsonHasEasyOrHard = true;
-                        break;
-                    }
+                    if ("easy".equals(diff)) jsonHasEasy = true;
+                    if ("hard".equals(diff)) jsonHasHard = true;
                 }
 
-                if (!jsonHasEasyOrHard) {
+                if (!jsonHasEasy || !jsonHasHard) {
                     return; // Do not set flag if JSON lacks easy or hard questions
                 }
 
@@ -143,6 +129,7 @@ public class QuestionRepository {
                         }
                     }
                     db.setTransactionSuccessful();
+                    dbHelper.setMeta("difficulty_synced_v3", "1");
                     dbHelper.setMeta("difficulty_synced_v2", "1");
                     dbHelper.setMeta("difficulty_synced", "1");
                 } finally {
