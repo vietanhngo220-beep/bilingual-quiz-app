@@ -31,8 +31,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class ExamActivity extends Activity {
-    private static final int WARNING_COLOR = Color.rgb(198, 40, 40);
-    private static final int FLAG_COLOR = Color.rgb(217, 119, 6);
+    private static final int WARNING_COLOR = AppUi.ERROR;
+    private static final int FLAG_COLOR = Color.rgb(255, 193, 92);
 
     private boolean vi;
     private ActiveExamSession session;
@@ -204,14 +204,18 @@ public class ExamActivity extends Activity {
         AppUi.add(screen, submitBtn, 12);
     }
 
+    private void updateProgress() {
+        int done = 0;
+        for (int answer : session.selectedAnswers) if (answer >= 0) done++;
+        progressText.setText(String.format(Locale.ROOT,
+                vi ? "Câu %d/%d  •  Đã làm: %d" : "Q %d/%d  •  Done: %d",
+                session.currentIndex + 1, session.questions.size(), done));
+    }
+
     private void renderQuestion() {
         int idx = session.currentIndex;
         Question q = session.questions.get(idx);
-        int answeredCount = 0;
-        for (int a : session.selectedAnswers) if (a >= 0) answeredCount++;
-
-        progressText.setText((vi ? "Câu " : "Q ") + (idx + 1) + "/" + session.questions.size()
-                + "  •  " + (vi ? "Đã làm: " : "Done: ") + answeredCount);
+        updateProgress();
         questionPrompt.setText(vi ? q.questionVi : q.questionEn);
 
         choicesGroup.setOnCheckedChangeListener(null);
@@ -253,10 +257,7 @@ public class ExamActivity extends Activity {
                 }
                 session.selectedAnswers[idx] = optionIdx;
                 refreshPalette();
-                int done = 0;
-                for (int a : session.selectedAnswers) if (a >= 0) done++;
-                progressText.setText((vi ? "Câu " : "Q ") + (idx + 1) + "/" + session.questions.size()
-                        + "  •  " + (vi ? "Đã làm: " : "Done: ") + done);
+                updateProgress();
             });
         }
 
@@ -291,7 +292,7 @@ public class ExamActivity extends Activity {
     private void updateFlagButton() {
         int count = 0;
         for (boolean flag : session.flagged) if (flag) count++;
-        markedList.setText((vi ? "Danh sách" : "Marked") + " (" + count + ")");
+        markedList.setText(String.format(Locale.ROOT, vi ? "Danh sách (%d)" : "Marked (%d)", count));
         markedList.setEnabled(count > 0);
         markedList.setAlpha(count > 0 ? 1f : 0.55f);
         if (session.flagged[session.currentIndex]) {
@@ -310,6 +311,10 @@ public class ExamActivity extends Activity {
             Button dot = new Button(this);
             dot.setText(String.valueOf(i + 1));
             dot.setTextSize(13);
+            String state = session.selectedAnswers[i] >= 0 ? (vi ? "đã trả lời" : "answered")
+                    : (vi ? "chưa trả lời" : "unanswered");
+            dot.setContentDescription((vi ? "Câu " : "Question ") + (i + 1) + ", " + state
+                    + (session.flagged[i] ? (vi ? ", đã đánh dấu" : ", marked") : ""));
             dot.setAllCaps(false);
             dot.setPadding(0, 0, 0, 0);
 
@@ -317,13 +322,13 @@ public class ExamActivity extends Activity {
             int txtColor;
             if (i == session.currentIndex) {
                 bgColor = AppUi.BLUE;
-                txtColor = Color.WHITE;
+                txtColor = AppUi.BACKGROUND;
             } else if (session.flagged[i]) {
                 bgColor = FLAG_COLOR;
-                txtColor = Color.WHITE;
+                txtColor = AppUi.BACKGROUND;
             } else if (session.selectedAnswers[i] >= 0) {
                 bgColor = AppUi.GREEN;
-                txtColor = Color.WHITE;
+                txtColor = AppUi.BACKGROUND;
             } else {
                 bgColor = AppUi.LIGHT_BLUE;
                 txtColor = AppUi.TEXT;
@@ -336,10 +341,15 @@ public class ExamActivity extends Activity {
             });
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    AppUi.dp(this, 38), AppUi.dp(this, 38));
+                    AppUi.dp(this, 48), AppUi.dp(this, 48));
             lp.rightMargin = AppUi.dp(this, 6);
             paletteRow.addView(dot, lp);
         }
+    }
+
+    private void displayTime(long seconds) {
+        timerText.setText(String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60));
+        timerText.setTextColor(seconds <= 60 ? WARNING_COLOR : AppUi.BLUE);
     }
 
     private void startUiTimer(long millis) {
@@ -352,16 +362,12 @@ public class ExamActivity extends Activity {
                     openResultScreen();
                     return;
                 }
-                long totalSec = (msLeft + 999) / 1000;
-                long min = totalSec / 60;
-                long sec = totalSec % 60;
-                timerText.setText(String.format(Locale.US, "%02d:%02d", min, sec));
-                timerText.setTextColor(totalSec <= 60 ? WARNING_COLOR : AppUi.BLUE);
+                displayTime((msLeft + 999) / 1000);
             }
 
             @Override
             public void onFinish() {
-                timerText.setText("00:00");
+                displayTime(0);
                 session.submit(ExamActivity.this, true);
                 openResultScreen();
             }

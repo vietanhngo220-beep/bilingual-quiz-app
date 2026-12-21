@@ -128,10 +128,10 @@ public class QuizActivity extends Activity {
             statusColor = AppUi.MUTED;
         } else if (isCorrectState[index]) {
             statusText = vietnamese ? "✔ Làm đúng" : "✔ Correct";
-            statusColor = Color.rgb(18, 90, 50);
+            statusColor = AppUi.GREEN;
         } else {
             statusText = vietnamese ? "✘ Làm sai" : "✘ Incorrect";
-            statusColor = Color.rgb(164, 78, 37);
+            statusColor = AppUi.ERROR;
         }
         TextView statusBadge = AppUi.text(this, statusText, 13, statusColor, true);
         headerRow.addView(statusBadge);

@@ -1,0 +1,19 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="Kiến trúc ứng dụng Android" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+home[label="MainActivity\nTrang chủ" class=entry]
+a[label="Chọn lớp • Luyện tập\nGradeSelectionActivity · QuizActivity"]
+b[label="Thi thử • Kết quả\nTestConfigActivity · ExamActivity"]
+c[label="Thống kê • Lịch sử • Ôn tập\nStatisticsActivity · HistoryActivity"]
+d[label="Quản trị bằng PIN\nAdminDashboardActivity"]
+home -> {a b c d}
+qr[label="QuestionRepository\nKho câu hỏi"]
+ex[label="ActiveExamSession · ExamEngine\nSinh đề và chấm điểm"]
+sr[label="StatisticsRepository\nWrongQuestionRepository"]
+prefs[label="SharedPreferences\nVI/EN, PIN, cấu hình đề" shape=cylinder fillcolor="#FFF1D8"]
+db[label="QuizDbHelper • SQLite v9\n6 bảng nghiệp vụ" shape=cylinder fillcolor="#D6F5EC"]
+asset[label="JSON • 300 câu\nassets / nhập thủ công" shape=note]
+a -> qr;b -> ex;b -> qr;c -> sr;d -> qr;d -> sr;d -> prefs;b -> prefs
+asset -> qr;{qr ex sr a} -> db;ex -> sr [label="câu cần ôn"]
+}

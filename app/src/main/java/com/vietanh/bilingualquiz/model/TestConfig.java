@@ -4,6 +4,7 @@ package com.vietanh.bilingualquiz.model;
 import java.io.Serializable;
 
 public class TestConfig implements Serializable {
+    private static final long serialVersionUID = 1L;
     public final int grade;
     public final int questionCount;
     public final int durationMinutes;

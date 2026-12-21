@@ -127,7 +127,7 @@ public class StatisticsActivity extends Activity {
                 18, AppUi.TEXT, true), 0);
         add(barCard, AppUi.text(this, vi ? "Tổng số câu trong các bài theo lớp"
                 : "Total assigned questions by grade", 13, AppUi.MUTED, false), 4);
-        gradeChart = new StatisticsChartView(this, false, vi);
+        gradeChart = new StatisticsChartView(this);
         add(barCard, gradeChart, 16);
         add(screen, barCard, 20);
 
@@ -143,7 +143,7 @@ public class StatisticsActivity extends Activity {
         TextView correctLegend = AppUi.text(this, vi ? "●  Đúng" : "●  Correct",
                 14, AppUi.GREEN, false);
         TextView wrongLegend = AppUi.text(this, vi ? "●  Chưa đúng" : "●  Not correct",
-                14, Color.rgb(164, 78, 37), false);
+                14, AppUi.ERROR, false);
         legend.addView(correctLegend);
         wrongLegend.setPadding(largeText ? 0 : dp(24), largeText ? dp(8) : 0, 0, 0);
         legend.addView(wrongLegend);
@@ -187,7 +187,7 @@ public class StatisticsActivity extends Activity {
 
     private LinearLayout metric(String label, TextView value, String caption, boolean featured) {
         LinearLayout card = AppUi.card(this);
-        if (featured) card.setBackground(AppUi.background(this, AppUi.BLUE, 20));
+        if (featured) card.setBackground(AppUi.background(this, AppUi.SCORE_PANEL, 20));
         int primary = featured ? Color.WHITE : AppUi.TEXT;
         int secondary = featured ? Color.rgb(219, 233, 249) : AppUi.MUTED;
         add(card, AppUi.text(this, label, 14, featured ? Color.WHITE : AppUi.MUTED, false), 0);
@@ -273,7 +273,7 @@ public class StatisticsActivity extends Activity {
                             : "No attempts for grade " + selectedGrade + "."));
             answerChart.setData(new String[]{vi ? "Đúng" : "Correct", vi ? "Chưa đúng" : "Not correct"},
                     new float[]{correct, Math.max(0, total - correct)},
-                    new int[]{AppUi.GREEN, Color.rgb(164, 78, 37)});
+                    new int[]{AppUi.GREEN, AppUi.ERROR});
             int first = selectedGrade == 0 ? 1 : selectedGrade;
             int last = selectedGrade == 0 ? 12 : selectedGrade;
             String[] labels = new String[last - first + 1];

@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -179,7 +178,7 @@ public class AdminActivity extends Activity {
         if (listContainer == null) return;
         listContainer.removeAllViews();
         boolean vi = LanguageSettings.isVietnamese(this);
-        String query = searchInput != null ? searchInput.getText().toString().trim().toLowerCase() : "";
+        String query = searchInput != null ? searchInput.getText().toString().trim().toLowerCase(java.util.Locale.ROOT) : "";
 
         // Group cached questions by grade 1..12 in memory
         List<List<Question>> gradeMap = new ArrayList<>();
@@ -192,10 +191,10 @@ public class AdminActivity extends Activity {
             if (currentGradeFilter > 0 && q.grade != currentGradeFilter) continue;
 
             boolean matches = query.isEmpty()
-                    || String.valueOf(q.id).toLowerCase().contains(query)
-                    || (q.subject != null && q.subject.toLowerCase().contains(query))
-                    || (q.questionVi != null && q.questionVi.toLowerCase().contains(query))
-                    || (q.questionEn != null && q.questionEn.toLowerCase().contains(query));
+                    || String.valueOf(q.id).contains(query)
+                    || (q.subject != null && q.subject.toLowerCase(java.util.Locale.ROOT).contains(query))
+                    || (q.questionVi != null && q.questionVi.toLowerCase(java.util.Locale.ROOT).contains(query))
+                    || (q.questionEn != null && q.questionEn.toLowerCase(java.util.Locale.ROOT).contains(query));
 
             if (matches && q.grade >= 1 && q.grade <= 12) {
                 gradeMap.get(q.grade).add(q);
@@ -328,7 +327,7 @@ public class AdminActivity extends Activity {
                         AppUi.add(qCard, AppUi.text(this, qText, 15, AppUi.TEXT, true), 8);
 
                         String statusStr = q.isHidden ? (vi ? "Trạng thái: Đã ẩn" : "Status: Hidden") : (vi ? "Trạng thái: Đang hiện" : "Status: Visible");
-                        int statusColor = q.isHidden ? Color.rgb(164, 78, 37) : AppUi.GREEN;
+                        int statusColor = q.isHidden ? AppUi.ERROR : AppUi.GREEN;
                         AppUi.add(qCard, AppUi.text(this, statusStr, 12, statusColor, false), 6);
 
                         LinearLayout.LayoutParams qParams = new LinearLayout.LayoutParams(

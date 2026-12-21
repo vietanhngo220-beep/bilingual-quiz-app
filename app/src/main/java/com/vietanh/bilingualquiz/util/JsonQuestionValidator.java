@@ -207,7 +207,7 @@ public class JsonQuestionValidator {
 
                 // Optional difficulty check
                 if (obj.has("difficulty") && !obj.isNull("difficulty")) {
-                    String diff = obj.optString("difficulty", "").trim().toLowerCase();
+                    String diff = obj.optString("difficulty", "").trim().toLowerCase(java.util.Locale.ROOT);
                     if (!diff.isEmpty() && !diff.equals("easy") && !diff.equals("medium") && !diff.equals("hard") &&
                             !diff.equals("de") && !diff.equals("dễ") && !diff.equals("kho") && !diff.equals("khó") &&
                             !diff.equals("trung bình") && !diff.equals("tb")) {

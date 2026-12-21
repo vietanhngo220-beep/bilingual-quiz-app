@@ -1,7 +1,6 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 
@@ -49,7 +48,7 @@ public class ReviewActivity extends Activity {
                 statusColor = AppUi.MUTED;
             } else {
                 statusLabel = vi ? "SAI" : "WRONG";
-                statusColor = Color.rgb(198, 40, 40);
+                statusColor = AppUi.ERROR;
             }
 
             AppUi.add(card, AppUi.text(this,

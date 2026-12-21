@@ -2,7 +2,6 @@ package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -118,7 +117,7 @@ public class TestConfigActivity extends Activity {
         TextView availableInfo = AppUi.text(this,
                 (vi ? "Đang chọn: Lớp " : "Selected: Grade ") + selectedGrade
                         + " • " + (vi ? "Số câu khả dụng: " : "Available: ") + availableQuestions,
-                13, availableQuestions > 0 ? AppUi.MUTED : Color.rgb(180, 50, 40), false);
+                13, availableQuestions > 0 ? AppUi.MUTED : AppUi.ERROR, false);
         AppUi.add(gradeCard, availableInfo, 10);
 
         // Hiển thị trạng thái công khai từ Admin
@@ -126,7 +125,7 @@ public class TestConfigActivity extends Activity {
             TextView lockedWarning = AppUi.text(this,
                     vi ? "⚠ Bộ đề lớp này hiện đang tạm khóa bởi Quản trị viên."
                             : "⚠ This grade's exam set is currently locked by Admin.",
-                    13, Color.rgb(180, 50, 40), true);
+                    13, AppUi.ERROR, true);
             AppUi.add(gradeCard, lockedWarning, 6);
         }
 
@@ -255,6 +254,7 @@ public class TestConfigActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         int margin = AppUi.dp(this, 3);
+        btn.setPadding(margin, btn.getPaddingTop(), margin, btn.getPaddingBottom());
         params.setMargins(margin, 0, margin, 0);
         row.addView(btn, params);
     }

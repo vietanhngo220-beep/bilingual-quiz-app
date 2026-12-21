@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
                         : "Practice by school level with bilingual English-Vietnamese support and detailed explanations.",
                 14, Color.rgb(220, 233, 248), false), 8);
 
-        totalQuestionsText = AppUi.text(this, (vietnamese ? "Tổng số câu hỏi: " : "Total questions: ") + repository.getTotalQuestionCount(), 13, Color.rgb(220, 233, 248), true);
+        totalQuestionsText = AppUi.text(this, questionCountLabel(), 13, Color.rgb(220, 233, 248), true);
         AppUi.add(hero, totalQuestionsText, 8);
 
         AppUi.add(screen, hero, 16);
@@ -119,7 +119,6 @@ public class MainActivity extends Activity {
         addLevelCard(screen, vietnamese ? "Cấp trung học phổ thông" : "Upper secondary school", 10, 12,
                 new int[]{Color.rgb(40, 110, 80), Color.rgb(31, 47, 82)});
 
-        // Bottom Bar: Đã kích hoạt đầy đủ Thi thử và Admin
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         addFeatureTile(bottomBar, "📚", vietnamese ? "Cấp học" : "Levels",
@@ -149,8 +148,13 @@ public class MainActivity extends Activity {
         if (LanguageSettings.isVietnamese(this) != vietnamese) {
             recreate();
         } else if (repository != null && totalQuestionsText != null) {
-            totalQuestionsText.setText((vietnamese ? "Tổng số câu hỏi: " : "Total questions: ") + repository.getTotalQuestionCount());
+            totalQuestionsText.setText(questionCountLabel());
         }
+    }
+
+    private String questionCountLabel() {
+        return String.format(java.util.Locale.ROOT, vietnamese ? "Tổng số câu hỏi: %d" : "Total questions: %d",
+                repository.getTotalQuestionCount());
     }
 
     private void addFeatureTile(LinearLayout row, String symbol, String title, String subtitle, int accent, View.OnClickListener listener) {
@@ -171,7 +175,7 @@ public class MainActivity extends Activity {
         icon.setTypeface(null, Typeface.BOLD);
         icon.setTextColor(accent);
         icon.setGravity(Gravity.CENTER);
-        tile.addView(icon, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AppUi.dp(this, 30)));
+        tile.addView(icon, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView label = AppUi.text(this, title, 11, AppUi.TEXT, true);
         label.setGravity(Gravity.CENTER);
         tile.addView(label);

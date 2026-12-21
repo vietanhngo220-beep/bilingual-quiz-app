@@ -275,7 +275,11 @@ public class AdminDashboardActivity extends Activity {
         long peak = 1;
         for (long count : counts) peak = Math.max(peak, count);
         LinearLayout bars = new LinearLayout(this);
-        AppUi.add(panel, bars, 12);
+        // Cho phép cuộn khi 12 cột vượt chiều rộng màn hình.
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(bars);
+        AppUi.add(panel, scroll, 12);
         for (int i = 0; i < counts.length; i++) {
             int index = i + 1;
             int accent = grade == index ? AppUi.GREEN : AppUi.BLUE;
@@ -283,7 +287,10 @@ public class AdminDashboardActivity extends Activity {
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
             column.setContentDescription(label("Lớp ", "Grade ") + index + ": " + counts[i]);
-            bars.addView(column, new LinearLayout.LayoutParams(0, AppUi.dp(this, 136), 1));
+            int width = Math.max(26, 10 * String.valueOf(counts[i]).length());
+            int minWidth = Math.round(AppUi.dp(this, width) * getResources().getConfiguration().fontScale);
+            bars.addView(column, new LinearLayout.LayoutParams(minWidth,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1));
             TextView count = AppUi.text(this, "" + counts[i], 11, AppUi.TEXT, true);
             count.setGravity(android.view.Gravity.CENTER);
             count.setSingleLine();

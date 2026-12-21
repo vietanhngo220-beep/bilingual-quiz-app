@@ -35,12 +35,12 @@ public class ResultActivity extends Activity {
             AppUi.add(screen, AppUi.text(this,
                     vi ? "Bài thi đã được tự động nộp khi hết giờ."
                             : "This exam was auto-submitted when time expired.",
-                    14, Color.rgb(198, 40, 40), true), 6);
+                    14, AppUi.ERROR, true), 6);
         }
 
         // Thẻ điểm tổng quan
         LinearLayout scoreCard = AppUi.card(this);
-        scoreCard.setBackground(AppUi.background(this, AppUi.BLUE, 20));
+        scoreCard.setBackground(AppUi.background(this, AppUi.SCORE_PANEL, 20));
         AppUi.add(scoreCard, AppUi.text(this,
                 (vi ? "Lớp " : "Grade ") + grade + " • " + (vi ? "Điểm quy đổi" : "Score"),
                 14, Color.rgb(219, 233, 249), false), 0);
@@ -59,7 +59,7 @@ public class ResultActivity extends Activity {
                 16, AppUi.GREEN, true), 0);
         AppUi.add(detailCard, AppUi.text(this,
                 (vi ? "Số câu sai: " : "Wrong: ") + wrong,
-                16, Color.rgb(198, 40, 40), true), 10);
+                16, AppUi.ERROR, true), 10);
         AppUi.add(detailCard, AppUi.text(this,
                 (vi ? "Bỏ trống: " : "Unanswered: ") + unanswered,
                 16, AppUi.MUTED, false), 10);

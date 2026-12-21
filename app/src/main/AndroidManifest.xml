@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:theme="@style/Theme.BilingualQuiz"
-        android:label="Bilingual Quiz"
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_quiz"
         android:allowBackup="true">
 
         <activity

@@ -53,7 +53,7 @@ public class Question {
 
     public static String normalizeDifficulty(String raw) {
         if (raw == null) return "medium";
-        String lower = raw.trim().toLowerCase();
+        String lower = raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (lower.equals("easy") || lower.equals("de") || lower.equals("dễ") || lower.equals("de~")) {
             return "easy";
         }

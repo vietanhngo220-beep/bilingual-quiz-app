@@ -1,0 +1,13 @@
+digraph Quiz {
+graph [bgcolor="#FFFFFF" pad=.32 fontname="Arial" fontsize=20 fontcolor="#103659" label="SQLite v9 • Quan hệ logic" labelloc=t ranksep=.52 nodesep=.32];
+node [shape=box style="rounded,filled" fillcolor="#EDF5FF" color="#628AB8" penwidth=1.2 margin=".18,.13" fontname="Arial" fontsize=14 fontcolor="#0D3058"];
+edge [color="#436B92" fontcolor="#1D5066" fontname="Arial" fontsize=12 arrowsize=.72];
+rankdir=LR;node[shape=record style="filled" fontname="Arial" fontsize=13]
+questions[label="{questions|PK  id : INTEGER\lgrade : INTEGER\lsubject : TEXT\lquestion_vi / en : TEXT\loption_vi_0…3 : TEXT\loption_en_0…3 : TEXT\lcorrect_index : INTEGER\lexplanation_vi / en : TEXT\ldifficulty : TEXT\ldifficulty_customized : INTEGER\lis_hidden : INTEGER\l}" fillcolor="#D6F5EC"]
+attempts[label="{attempts|PK  id : INTEGER\lgrade : INTEGER\lscore / total : INTEGER\lcreated_at : INTEGER\lattempt_type : TEXT\l}" fillcolor="#D6F5EC"]
+exam[label="{exam_answers|PK  id : INTEGER\lattempt_id : INTEGER\lquestion_id : INTEGER\lquestion_vi / en : TEXT\lselected_answer : TEXT\lcorrect_answer : TEXT\lexplanation : TEXT\lis_correct : INTEGER\lis_unanswered : INTEGER\l}"]
+answers[label="{user_answers|PK  id : INTEGER\lquestion_id : INTEGER\lselected_index : INTEGER\lis_correct : INTEGER\ltimestamp : INTEGER\l}"]
+wrong[label="{wrong_questions|PK  id : INTEGER\lquestion_id / grade : INTEGER\lquestion_vi / en : TEXT\lcorrect_answer : TEXT\lcorrect_answer_vi / en : TEXT\lexplanation_vi / en : TEXT\lcreated_at : INTEGER\l|UNIQUE (grade, question_id)}"]
+meta[label="{db_meta|PK  key : TEXT\lvalue : TEXT\l}" fillcolor="#FFF1D8"]
+attempts->exam[label="1 → 0..*   attempt_id"];questions->exam[label="0..1 → 0..*   question_id"];questions->wrong[label="0..1 → 0..*   question_id"];questions->answers[label="0..1 → 0..*   question_id"]
+}

@@ -1,6 +1,7 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
+import com.vietanh.bilingualquiz.LanguageSettings;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
@@ -12,13 +13,13 @@ public class GradeSelectionActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (vi != com.vietanh.bilingualquiz.LanguageSettings.isVietnamese(this)) recreate();
+        if (vi != LanguageSettings.isVietnamese(this)) recreate();
     }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        vi = com.vietanh.bilingualquiz.LanguageSettings.isVietnamese(this);
+        vi = LanguageSettings.isVietnamese(this);
         int first = getIntent().getIntExtra("firstGrade", 1);
         int last = getIntent().getIntExtra("lastGrade", 5);
         LinearLayout screen = AppUi.screen(this, vi ? "Chọn lớp" : "Choose grade", true);

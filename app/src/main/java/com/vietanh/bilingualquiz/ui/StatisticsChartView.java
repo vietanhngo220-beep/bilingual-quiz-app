@@ -2,7 +2,6 @@ package com.vietanh.bilingualquiz.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -13,7 +12,7 @@ import android.view.View;
 import java.util.Locale;
 
 /** A small chart surface that can be bound to real statistics without a chart dependency. */
-public class StatisticsChartView extends View {
+public final class StatisticsChartView extends View {
     private final boolean donut;
     private final boolean vietnamese;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -22,6 +21,10 @@ public class StatisticsChartView extends View {
     private float[] values = new float[0];
     private int[] colors = new int[0];
     private double total;
+
+    public StatisticsChartView(Context context) {
+        this(context, false, com.vietanh.bilingualquiz.LanguageSettings.isVietnamese(context));
+    }
 
     public StatisticsChartView(Context context, boolean donut, boolean vietnamese) {
         super(context);
@@ -141,7 +144,7 @@ public class StatisticsChartView extends View {
         }
         if (total <= 0) {
             float centerY = (top + bottom) / 2;
-            paint.setColor(Color.WHITE);
+            paint.setColor(AppUi.SURFACE);
             canvas.drawRect(left, centerY - sp(15), right, centerY + sp(15), paint);
             centeredText(canvas, vietnamese ? "Chưa có dữ liệu" : "No data yet",
                     (left + right) / 2, centerY, 14, AppUi.MUTED, right - left, false);

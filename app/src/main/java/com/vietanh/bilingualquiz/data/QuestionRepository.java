@@ -11,7 +11,6 @@ import com.vietanh.bilingualquiz.util.JsonQuestionValidator;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -19,7 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class QuestionRepository {
+public final class QuestionRepository {
     private static final String TAG = "QuestionRepository";
 
     private final Context context;
@@ -168,7 +167,7 @@ public class QuestionRepository {
         if (difficulty == null || difficulty.trim().isEmpty()) {
             return getQuestionsByGrade(grade);
         }
-        String lower = difficulty.trim().toLowerCase();
+        String lower = difficulty.trim().toLowerCase(java.util.Locale.ROOT);
         if (lower.equals("all") || lower.equals("tất cả") || lower.equals("tat ca") || lower.equals("tat_ca")) {
             return getQuestionsByGrade(grade);
         }

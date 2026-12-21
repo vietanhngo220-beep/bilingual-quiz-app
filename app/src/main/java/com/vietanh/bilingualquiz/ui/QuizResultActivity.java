@@ -36,7 +36,7 @@ public class QuizResultActivity extends Activity {
 
         // Score Card
         LinearLayout scoreCard = AppUi.card(this);
-        scoreCard.setBackground(AppUi.background(this, AppUi.BLUE, 20));
+        scoreCard.setBackground(AppUi.background(this, AppUi.SCORE_PANEL, 20));
         AppUi.add(scoreCard, AppUi.text(this, vi ? "ĐIỂM SỐ CỦA BẠN" : "YOUR SCORE", 13, Color.rgb(219, 233, 249), true), 0);
         TextView scoreValue = AppUi.text(this, score + " / " + total, 40, Color.WHITE, true);
         scoreValue.setGravity(Gravity.CENTER);
@@ -48,7 +48,7 @@ public class QuizResultActivity extends Activity {
         AppUi.add(breakdownCard, AppUi.text(this, vi ? "Chi tiết kết quả" : "Score Breakdown", 18, AppUi.TEXT, true), 0);
 
         addRow(breakdownCard, vi ? "Số câu làm đúng:" : "Correct answers:", String.valueOf(score), AppUi.GREEN, false);
-        addRow(breakdownCard, vi ? "Số câu làm sai:" : "Incorrect answers:", String.valueOf(incorrect), Color.rgb(164, 78, 37), true);
+        addRow(breakdownCard, vi ? "Số câu làm sai:" : "Incorrect answers:", String.valueOf(incorrect), AppUi.ERROR, true);
         addRow(breakdownCard, vi ? "Số câu chưa làm:" : "Unanswered questions:", String.valueOf(unanswered), AppUi.MUTED, true);
 
         AppUi.add(screen, breakdownCard, 16);

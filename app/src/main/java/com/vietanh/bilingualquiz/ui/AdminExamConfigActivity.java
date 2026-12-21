@@ -1,7 +1,6 @@
 package com.vietanh.bilingualquiz.ui;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.ViewGroup;

@@ -3,6 +3,8 @@ plugins { id "com.android.application" }
 android {
     namespace "com.vietanh.bilingualquiz"
     compileSdk 35
+    // Cho phép đổi VI/EN ngoại tuyến, kể cả khi cài từ Android App Bundle.
+    bundle { language { enableSplit = false } }
     defaultConfig {
         applicationId "com.vietanh.bilingualquiz"
         minSdk 24
