@@ -1,4 +1,3 @@
-
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:theme="@style/Theme.BilingualQuiz"
@@ -28,8 +27,6 @@
         <activity android:name=".ui.HistoryActivity" />
 
         <!-- Activities của Admin -->
-        <activity android:name=".ui.AdminActivity" />
-        <activity android:name=".ui.QuestionFormActivity" />
         <activity android:name=".ui.AdminActivity" />
         <activity android:name=".ui.QuestionFormActivity" />
         <activity android:name=".ui.AdminExamConfigActivity" />

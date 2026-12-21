@@ -185,7 +185,12 @@ public class TestConfigActivity extends Activity {
         // Nút bắt đầu
         boolean canStart = adminConfig.isPublished && availableQuestions > 0;
         Button startBtn = AppUi.button(this, vi ? "Bắt đầu làm bài" : "Start Exam", canStart);
-        startBtn.setOnClickListener(v -> startExam());
+        startBtn.setEnabled(canStart);
+        startBtn.setClickable(canStart);
+        startBtn.setAlpha(canStart ? 1f : 0.5f);
+        if (canStart) {
+            startBtn.setOnClickListener(v -> startExam());
+        }
         AppUi.add(screen, startBtn, 22);
     }
 
