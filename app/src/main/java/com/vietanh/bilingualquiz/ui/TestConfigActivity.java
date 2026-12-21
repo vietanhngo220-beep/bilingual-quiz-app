@@ -122,12 +122,17 @@ public class TestConfigActivity extends Activity {
                 16, AppUi.TEXT, true), 0);
         LinearLayout countRow = horizontalRow();
         Set<Integer> countOptions = new LinkedHashSet<>();
-        countOptions.add(adminConfig.defaultCount);
-        countOptions.add(5);
-        countOptions.add(10);
-        countOptions.add(20);
+        // Keep the preferred size when switching filters, but offer only valid lengths.
+        if (availableQuestions > 0) {
+            for (int option : new int[]{adminConfig.defaultCount, 5, 10, 20}) {
+                countOptions.add(Math.min(option, availableQuestions));
+            }
+        } else {
+            AppUi.add(countCard, AppUi.text(this, vi ? "Không có câu phù hợp" : "No matching questions",
+                    14, AppUi.MUTED, false), 8);
+        }
         for (int c : countOptions) {
-            Button btn = AppUi.button(this, c + (vi ? " câu" : " Qs"), selectedCount == c);
+            Button btn = AppUi.button(this, c + (vi ? " câu" : " Qs"), effectiveCount() == c);
             btn.setTextSize(13);
             btn.setOnClickListener(v -> {
                 selectedCount = c;
@@ -194,6 +199,10 @@ public class TestConfigActivity extends Activity {
         AppUi.add(screen, startBtn, 22);
     }
 
+    private int effectiveCount() {
+        return Math.min(selectedCount, availableQuestions);
+    }
+
     private void startExam() {
         if (!adminConfig.isPublished) {
             Toast.makeText(this, vi ? "Bộ đề lớp này đang bị Admin khóa, không thể thi thử!"
@@ -205,18 +214,10 @@ public class TestConfigActivity extends Activity {
                     : "No matching questions available for this grade and difficulty.", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (selectedCount > availableQuestions) {
-            Toast.makeText(this,
-                    vi ? ("Chỉ có tối đa " + availableQuestions + " câu phù hợp cho lớp " + selectedGrade)
-                            : ("Only " + availableQuestions + " matching questions available for grade " + selectedGrade),
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-
         // Xóa phiên thi cũ (nếu có) trước khi bắt đầu bài thi mới
         ActiveExamSession.clear();
 
-        TestConfig config = new TestConfig(selectedGrade, selectedCount, selectedMinutes, selectedDifficulty);
+        TestConfig config = new TestConfig(selectedGrade, effectiveCount(), selectedMinutes, selectedDifficulty);
         Intent intent = new Intent(this, ExamActivity.class);
         intent.putExtra("config", config);
         startActivity(intent);

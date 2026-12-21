@@ -46,15 +46,21 @@ public class HistoryActivity extends Activity {
                                 vi ? "Kết quả" : "Score", score, total, score10),
                         17, AppUi.TEXT, true), 8);
 
-                Button reviewBtn = AppUi.button(this, vi ? "Xem chi tiết" : "Review", false);
-                reviewBtn.setMinHeight(AppUi.dp(this, 42));
-                reviewBtn.setMinimumHeight(AppUi.dp(this, 42));
-                reviewBtn.setOnClickListener(v -> {
-                    Intent intent = new Intent(this, ReviewActivity.class);
-                    intent.putExtra("attemptId", attemptId);
-                    startActivity(intent);
-                });
-                AppUi.add(card, reviewBtn, 12);
+                if (cursor.getInt(cursor.getColumnIndexOrThrow("has_answers")) != 0) {
+                    Button reviewBtn = AppUi.button(this, vi ? "Xem chi tiết" : "Review", false);
+                    reviewBtn.setMinHeight(AppUi.dp(this, 42));
+                    reviewBtn.setMinimumHeight(AppUi.dp(this, 42));
+                    reviewBtn.setOnClickListener(v -> {
+                        Intent intent = new Intent(this, ReviewActivity.class);
+                        intent.putExtra("attemptId", attemptId);
+                        startActivity(intent);
+                    });
+                    AppUi.add(card, reviewBtn, 12);
+                } else {
+                    AppUi.add(card, AppUi.text(this,
+                            vi ? "Lượt này chỉ lưu điểm." : "Only the score was saved.",
+                            14, AppUi.MUTED, false), 12);
+                }
 
                 AppUi.add(screen, card, count == 0 ? 20 : 12);
                 count++;

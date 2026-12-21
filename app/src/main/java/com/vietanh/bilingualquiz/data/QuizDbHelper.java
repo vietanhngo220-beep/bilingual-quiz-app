@@ -359,7 +359,10 @@ public class QuizDbHelper extends SQLiteOpenHelper {
     }
 
     public Cursor getAttemptHistory() {
-        return getReadableDatabase().query("attempts", null, null, null, null, null, "created_at DESC");
+        return getReadableDatabase().rawQuery(
+                "SELECT a.id, a.grade, a.score, a.total, a.created_at, "
+                        + "EXISTS(SELECT 1 FROM exam_answers e WHERE e.attempt_id = a.id) AS has_answers "
+                        + "FROM attempts a ORDER BY a.created_at DESC, a.id DESC", null);
     }
 
     public List<ExamAnswer> getExamAnswers(long attemptId) {

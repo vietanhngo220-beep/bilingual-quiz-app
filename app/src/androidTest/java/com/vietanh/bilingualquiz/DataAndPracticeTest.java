@@ -675,4 +675,27 @@ public class DataAndPracticeTest {
             context.deleteDatabase(name);
         }
     }
+
+    @Test
+    public void historyOnlyOffersReviewForSavedAnswers() {
+        String name = "history_review_test.db";
+        context.deleteDatabase(name);
+        try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+            long practice = helper.saveAttempt(1, 1, 1);
+            long exam = helper.saveAttempt(1, 0, 1);
+            helper.saveExamAnswer(exam, new ExamAnswer(1, "VI", "EN", "", "A", "Why", false, true));
+            try (android.database.Cursor rows = helper.getAttemptHistory()) {
+                int details = rows.getColumnIndexOrThrow("has_answers");
+                Assert.assertEquals(2, rows.getCount());
+                Assert.assertTrue(rows.moveToFirst());
+                Assert.assertEquals(exam, rows.getLong(0));
+                Assert.assertEquals(1, rows.getInt(details));
+                Assert.assertTrue(rows.moveToNext());
+                Assert.assertEquals(practice, rows.getLong(0));
+                Assert.assertEquals(0, rows.getInt(details));
+            }
+        } finally {
+            context.deleteDatabase(name);
+        }
+    }
 }
