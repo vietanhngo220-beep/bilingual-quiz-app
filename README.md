@@ -109,7 +109,7 @@ Một lượt thi có thể có nhiều dòng chi tiết. Chỉ lượt có chi 
 - Điểm từng lượt bằng `10 × số đúng / số câu giao`. Điểm trung bình lấy trung bình các điểm thang 10 của các lượt có tổng câu dương.
 - Tỷ lệ đúng bằng `100 × tổng số đúng / tổng số câu giao`. Ví dụ hai lượt 1/2 và 4/5 có điểm trung bình 6,5 và tỷ lệ đúng 71,43%.
 - Kết quả tách sai và bỏ trống. Biểu đồ nhóm cả hai vào phần chưa đúng. Số câu cần ôn là số mục còn lại sau khi chống trùng và làm lại, có thể khác tổng số lần sai.
-- Bộ đếm dùng thời gian thực đã trôi qua trên thiết bị. Phiên thi chặn nộp lặp và ghi lượt, chi tiết cùng câu cần ôn trong một giao dịch. Nếu Android hủy hẳn tiến trình, ứng dụng chưa bảo đảm khôi phục phiên đang làm.
+- Bộ đếm dùng thời gian thực đã trôi qua trên thiết bị. Phiên thi chặn nộp lặp và ghi lượt, chi tiết cùng câu cần ôn trong một giao dịch. Ứng dụng lưu đề, lựa chọn, dấu đánh dấu, vị trí và hạn nộp vào SQLite. Khi mở lại sau khi tiến trình bị hủy, bài còn giờ được tiếp tục, bài hết giờ được chấm ngay. Nộp bài hoặc xác nhận bỏ thi sẽ xóa bản nháp.
 
 ## Kiểm tra
 

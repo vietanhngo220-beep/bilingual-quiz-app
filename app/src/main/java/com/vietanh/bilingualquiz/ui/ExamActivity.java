@@ -54,11 +54,12 @@ public class ExamActivity extends Activity {
         super.onCreate(savedInstanceState);
         vi = LanguageSettings.isVietnamese(this);
 
-        session = ActiveExamSession.getCurrent();
+        session = ActiveExamSession.restore(this);
         if (session == null) {
             TestConfig config = (TestConfig) getIntent().getSerializableExtra("config");
-            if (config == null) {
-                config = new TestConfig(8, 5, 5, "all");
+            if (config == null || savedInstanceState != null) {
+                finish();
+                return;
             }
             List<Question> pool = new QuestionRepository(this)
                     .getQuestionsByGradeAndDifficulty(config.grade, config.difficulty);
@@ -156,6 +157,7 @@ public class ExamActivity extends Activity {
         flagButton.setMinimumHeight(AppUi.dp(this, 40));
         flagButton.setOnClickListener(v -> {
             session.flagged[session.currentIndex] = !session.flagged[session.currentIndex];
+            session.saveDraft();
             updateFlagButton();
             refreshPalette();
         });
@@ -213,6 +215,7 @@ public class ExamActivity extends Activity {
     }
 
     private void renderQuestion() {
+        session.saveDraft();
         int idx = session.currentIndex;
         Question q = session.questions.get(idx);
         updateProgress();
@@ -256,6 +259,7 @@ public class ExamActivity extends Activity {
                     return;
                 }
                 session.selectedAnswers[idx] = optionIdx;
+                session.saveDraft();
                 refreshPalette();
                 updateProgress();
             });

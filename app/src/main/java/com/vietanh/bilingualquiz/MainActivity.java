@@ -2,6 +2,8 @@ package com.vietanh.bilingualquiz;
 
 import android.app.Activity;
 import android.app.Dialog;
+import com.vietanh.bilingualquiz.data.ActiveExamSession;
+import com.vietanh.bilingualquiz.ui.ExamActivity;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -140,6 +142,9 @@ public class MainActivity extends Activity {
 
         setContentView(page);
         page.requestApplyInsets();
+        if (ActiveExamSession.getCurrent() == null && ActiveExamSession.restore(this) != null) {
+            startActivity(new Intent(this, ExamActivity.class));
+        }
     }
 
     @Override

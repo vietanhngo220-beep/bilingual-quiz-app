@@ -10,7 +10,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.vietanh.bilingualquiz.LanguageSettings;
-import com.vietanh.bilingualquiz.data.ActiveExamSession;
 import com.vietanh.bilingualquiz.data.ExamConfigStorage;
 import com.vietanh.bilingualquiz.data.QuestionRepository;
 import com.vietanh.bilingualquiz.model.TestConfig;
@@ -236,7 +235,6 @@ public class TestConfigActivity extends Activity {
             return;
         }
         // Xóa phiên thi cũ (nếu có) trước khi bắt đầu bài thi mới
-        ActiveExamSession.clear();
 
         TestConfig config = new TestConfig(selectedGrade, effectiveCount(), selectedMinutes, selectedDifficulty);
         Intent intent = new Intent(this, ExamActivity.class);
