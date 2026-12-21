@@ -28,6 +28,22 @@ public class QuizDbHelper extends SQLiteOpenHelper {
         super(context, databaseName != null ? databaseName : DATABASE_NAME, null, DATABASE_VERSION);
     }
 
+    // Keep v9 compatible with the exam branch. NULL means a legacy row of unknown origin.
+    @Override
+    public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (db.isReadOnly() || hasColumn(db, "questions", "difficulty_customized")) return;
+        db.beginTransaction();
+        try {
+            if (!hasColumn(db, "questions", "difficulty_customized")) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN difficulty_customized INTEGER");
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE attempts (" +
@@ -65,7 +81,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                 "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
                 "correct_index INTEGER NOT NULL, " +
                 "explanation_vi TEXT, explanation_en TEXT, " +
-                "difficulty TEXT DEFAULT 'medium', " +
+                "difficulty TEXT DEFAULT 'medium', difficulty_customized INTEGER, " +
                 "is_hidden INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE db_meta (" +
                 "\"key\" TEXT PRIMARY KEY, value TEXT)");
@@ -113,7 +129,7 @@ public class QuizDbHelper extends SQLiteOpenHelper {
                     "option_en_0 TEXT, option_en_1 TEXT, option_en_2 TEXT, option_en_3 TEXT, " +
                     "correct_index INTEGER NOT NULL, " +
                     "explanation_vi TEXT, explanation_en TEXT, " +
-                    "difficulty TEXT DEFAULT 'medium', " +
+                    "difficulty TEXT DEFAULT 'medium', difficulty_customized INTEGER, " +
                     "is_hidden INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE IF NOT EXISTS db_meta (" +
                     "\"key\" TEXT PRIMARY KEY, value TEXT)");

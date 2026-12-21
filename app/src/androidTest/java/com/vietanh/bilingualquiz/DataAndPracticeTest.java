@@ -629,4 +629,50 @@ public class DataAndPracticeTest {
             context.deleteDatabase(dbName);
         }
     }
+
+    @Test
+    public void mixedLegacyBankKeepsManualMedium() {
+        String name = "mixed_legacy_difficulty_test.db";
+        context.deleteDatabase(name);
+        try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+            new QuestionRepository(context, helper);
+            SQLiteDatabase db = helper.getWritableDatabase();
+            // Simulate the previous v9 release, before edits were tracked.
+            db.execSQL("UPDATE questions SET difficulty_customized=NULL");
+            db.execSQL("UPDATE questions SET difficulty='medium' WHERE id=1");
+            db.execSQL("DELETE FROM db_meta WHERE key='difficulty_synced_v3'");
+            QuestionRepository upgraded = new QuestionRepository(context, helper);
+            Assert.assertEquals("medium", upgraded.getAllQuestions(1).get(0).difficulty);
+            Assert.assertEquals(300, helper.getAllQuestionRowCount());
+        } finally {
+            context.deleteDatabase(name);
+        }
+    }
+
+    @Test
+    public void adminMediumSurvivesResyncAndReopen() {
+        String name = "admin_difficulty_test.db";
+        context.deleteDatabase(name);
+        try {
+            try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+                QuestionRepository repo = new QuestionRepository(context, helper);
+                SQLiteDatabase db = helper.getWritableDatabase();
+                db.execSQL("UPDATE questions SET difficulty='medium', difficulty_customized=NULL");
+                Question edited = repo.getAllQuestions(1).get(0);
+                Assert.assertEquals(1, edited.id);
+                edited.difficulty = "medium";
+                Assert.assertTrue(repo.updateQuestion(edited));
+                db.execSQL("DELETE FROM db_meta WHERE key='difficulty_synced_v3'");
+            }
+            try (QuizDbHelper helper = new QuizDbHelper(context, name)) {
+                QuestionRepository repo = new QuestionRepository(context, helper);
+                Assert.assertEquals("medium", repo.getAllQuestions(1).get(0).difficulty);
+                Assert.assertEquals(8, repo.getQuestionsByGradeAndDifficulty(1, "easy").size());
+                Assert.assertEquals(8, repo.getQuestionsByGradeAndDifficulty(1, "hard").size());
+                Assert.assertEquals("1", helper.getMeta("difficulty_synced_v3"));
+            }
+        } finally {
+            context.deleteDatabase(name);
+        }
+    }
 }

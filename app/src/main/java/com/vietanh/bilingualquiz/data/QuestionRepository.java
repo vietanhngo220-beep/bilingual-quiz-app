@@ -67,6 +67,7 @@ public class QuestionRepository {
                         JSONObject obj = jsonArray.getJSONObject(i);
                         ContentValues values = parseQuestionObjectToValues(obj);
                         if (values != null) {
+                            values.put("difficulty_customized", 0);
                             db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_IGNORE);
                         }
                     }
@@ -118,6 +119,17 @@ public class QuestionRepository {
 
                 db.beginTransaction();
                 try {
+                    // Old v9 did not track edits. Preserve ambiguous medium values in a
+                    // mixed bank, but still repair an all-medium bank or a single edit.
+                    boolean mixed;
+                    try (Cursor c = db.rawQuery("SELECT COUNT(DISTINCT LOWER(TRIM(difficulty))) "
+                            + "FROM questions WHERE difficulty_customized IS NULL "
+                            + "AND LOWER(TRIM(difficulty)) IN ('easy','hard')", null)) {
+                        mixed = c.moveToFirst() && c.getInt(0) == 2;
+                    }
+                    String eligible = "id = ? AND COALESCE(difficulty_customized, 0) = 0 AND ("
+                            + "difficulty IS NULL OR TRIM(difficulty) = ''"
+                            + (mixed ? "" : " OR LOWER(TRIM(difficulty)) = 'medium'") + ")";
                     for (int i = 0; i < jsonArray.length(); i++) {
                         JSONObject obj = jsonArray.getJSONObject(i);
                         int id = obj.optInt("id", -1);
@@ -125,13 +137,13 @@ public class QuestionRepository {
                         if (id > 0) {
                             ContentValues cv = new ContentValues();
                             cv.put("difficulty", diff);
-                            db.update("questions", cv, "id = ? AND (difficulty IS NULL OR TRIM(difficulty) = '' OR LOWER(TRIM(difficulty)) = 'medium')", new String[]{String.valueOf(id)});
+                            db.update("questions", cv, eligible, new String[]{String.valueOf(id)});
                         }
                     }
-                    db.setTransactionSuccessful();
                     dbHelper.setMeta("difficulty_synced_v3", "1");
                     dbHelper.setMeta("difficulty_synced_v2", "1");
                     dbHelper.setMeta("difficulty_synced", "1");
+                    db.setTransactionSuccessful();
                 } finally {
                     db.endTransaction();
                 }
@@ -278,6 +290,7 @@ public class QuestionRepository {
                     JSONObject obj = jsonArray.getJSONObject(i);
                     ContentValues values = parseQuestionObjectToValues(obj);
                     if (values != null) {
+                        values.put("difficulty_customized", 1);
                         long res = db.insertWithOnConflict("questions", null, values, SQLiteDatabase.CONFLICT_FAIL);
                         if (res == -1) {
                             int qId = obj.optInt("id", i + 1);
@@ -489,6 +502,7 @@ public class QuestionRepository {
         values.put("explanation_vi", q.explanationVi != null ? q.explanationVi : "");
         values.put("explanation_en", q.explanationEn != null ? q.explanationEn : "");
         values.put("difficulty", Question.normalizeDifficulty(q.difficulty));
+        values.put("difficulty_customized", 1);
         values.put("is_hidden", q.isHidden ? 1 : 0);
         return values;
     }
